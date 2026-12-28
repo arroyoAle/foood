@@ -48,6 +48,14 @@ void main() {
       expect(find.text('No items yet'), findsOneWidget);
     });
 
+    testWidgets('Share icon is present', (WidgetTester tester) async {
+      final list = await database.shoppingDao.createList('Test List');
+      await pumpShoppingListScreen(tester, list.id);
+      await tester.pumpAndSettle();
+
+      expect(find.byIcon(Icons.share), findsOneWidget);
+    });
+
     testWidgets(
       'Displays items in the list and category headings with counts',
       (WidgetTester tester) async {

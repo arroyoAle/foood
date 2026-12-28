@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import '../../utils/share_utils.dart';
 import '../../providers/providers.dart';
 import 'grouped_list.dart';
 import '../dialogs/item_dialog.dart';
@@ -60,6 +61,15 @@ class _ShoppingListScreenState extends ConsumerState<ShoppingListScreen> {
             : const Text('Shopping List'),
         backgroundColor: Theme.of(context).colorScheme.inversePrimary,
         actions: [
+          IconButton(
+            icon: const Icon(Icons.share),
+            onPressed: () {
+              listAsync.whenData((items) {
+                ShareUtils.shareShoppingList(items);
+              });
+            },
+            tooltip: 'Share List',
+          ),
           IconButton(
             icon: const Icon(Icons.undo),
             onPressed: canUndo

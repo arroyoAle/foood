@@ -167,6 +167,20 @@ void main() {
     expect(find.byIcon(Icons.save), findsNothing);
   });
 
+  testWidgets('Share icon is always visible', (WidgetTester tester) async {
+    final recipeId = 'test-recipe';
+    await database
+        .into(database.recipes)
+        .insert(
+          db.RecipesCompanion.insert(id: recipeId, name: 'Original Name'),
+        );
+
+    await pumpRecipePage(tester, recipeId);
+    await tester.pumpAndSettle();
+
+    expect(find.byIcon(Icons.share), findsOneWidget);
+  });
+
   group('Editing Ingredients and Instructions', () {
     testWidgets(
       'Long-pressing an ingredient opens IngredientDialog in edit mode',

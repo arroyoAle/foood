@@ -47,6 +47,11 @@ void main() {
     expect(find.text('Week of Mon, Jan 1'), findsOneWidget);
   });
 
+  testWidgets('Share icon is present', (WidgetTester tester) async {
+    await pumpWeekPage(tester);
+    expect(find.byIcon(Icons.share), findsOneWidget);
+  });
+
   testWidgets('Navigates to previous and next week', (
     WidgetTester tester,
   ) async {

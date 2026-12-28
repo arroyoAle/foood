@@ -4,6 +4,7 @@ import '../models/meal_plan.dart';
 import '../partials/drawer.dart';
 import '../partials/top_bar.dart';
 import '../providers/providers.dart';
+import '../utils/share_utils.dart';
 import 'dialogs/recipe_picker_dialog.dart';
 
 class WeekPage extends ConsumerWidget {
@@ -77,6 +78,14 @@ class WeekPage extends ConsumerWidget {
       appBar: TopBarPartial(
         title: 'Week of ${_formatDate(selectedWeek)}',
         actions: [
+          IconButton(
+            icon: const Icon(Icons.share),
+            onPressed: () {
+              mealPlanAsync.whenData((entries) {
+                ShareUtils.shareMealPlan(selectedWeek, entries);
+              });
+            },
+          ),
           IconButton(
             icon: const Icon(Icons.chevron_left),
             onPressed: () => _changeWeek(ref, -7),

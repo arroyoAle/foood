@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:foood/forms.dart';
 import 'package:foood/partials/top_bar.dart';
+import 'package:foood/utils/share_utils.dart';
 import '../providers/providers.dart';
 import '../models/recipe.dart';
 import 'dialogs/ingredient_dialog.dart';
@@ -144,6 +145,12 @@ class _RecipePageState extends ConsumerState<RecipePage>
             appBar: AppBar(
               title: const Text('Recipe'),
               backgroundColor: Theme.of(context).colorScheme.inversePrimary,
+              actions: [
+                IconButton(
+                  icon: const Icon(Icons.share),
+                  onPressed: () => ShareUtils.shareRecipe(recipe),
+                ),
+              ],
             ),
             body: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
