@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../models/list_item.dart';
 import '../../providers/providers.dart';
@@ -157,7 +157,7 @@ class _CategoryExpansionTileState extends State<_CategoryExpansionTile> {
                     index: index,
                   );
                 },
-                onReorder: (oldIndex, newIndex) {
+                onReorderItem: (oldIndex, newIndex) {
                   ref
                       .read(shoppingListProvider.notifier)
                       .reorderItemsInCategory(

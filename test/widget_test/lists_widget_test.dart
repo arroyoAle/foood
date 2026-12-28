@@ -1,10 +1,11 @@
 import 'package:drift/native.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:foood/data/database.dart' as db;
 import 'package:foood/pages/dialogs/item_dialog.dart';
 import 'package:foood/pages/shopping_lists/shopping_list_screen.dart';
+import 'package:foood/pages/shopping_lists/shopping_list_tile.dart';
 import 'package:foood/providers/providers.dart';
 import 'package:foood/repositories/shopping_list_repository.dart';
 
@@ -173,6 +174,58 @@ void main() {
 
       expect(find.byIcon(Icons.drag_handle), findsNothing);
       expect(find.byType(Checkbox), findsOneWidget);
+    });
+
+    testWidgets('Dragging items in reorder mode changes their order', (
+      WidgetTester tester,
+    ) async {
+      final list = await database.shoppingDao.createList('Test List');
+      for (final name in ['Apples', 'Bananas', 'Carrots']) {
+        await repository.addManualItem(
+          shoppingListId: list.id,
+          name: name,
+          quantity: 1.0,
+          units: 'kg',
+          category: 'Produce',
+        );
+      }
+
+      Future<List<String>> savedOrder() async =>
+          (await repository.getList(list.id)).map((i) => i.item.name).toList();
+
+      Future<void> dragItem(String name, double rows) async {
+        final tile = find.ancestor(
+          of: find.text(name),
+          matching: find.byType(ShoppingListTile),
+        );
+        final handle = find.descendant(
+          of: tile,
+          matching: find.byIcon(Icons.drag_handle),
+        );
+        await tester.timedDrag(
+          handle,
+          Offset(0, tester.getSize(tile).height * rows),
+          const Duration(milliseconds: 500),
+        );
+        await tester.pumpAndSettle();
+      }
+
+      await pumpShoppingListScreen(tester, list.id);
+      await tester.pumpAndSettle();
+      await tester.tap(find.byIcon(Icons.swap_vert));
+      await tester.pumpAndSettle();
+
+      // Down by one
+      await dragItem('Apples', 1.1);
+      expect(await savedOrder(), ['Bananas', 'Apples', 'Carrots']);
+
+      // Back up to the top from the end
+      await dragItem('Carrots', -2.1);
+      expect(await savedOrder(), ['Carrots', 'Bananas', 'Apples']);
+
+      // Down to the very end
+      await dragItem('Carrots', 2.1);
+      expect(await savedOrder(), ['Bananas', 'Apples', 'Carrots']);
     });
 
     testWidgets('Searching items filters the list', (
