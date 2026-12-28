@@ -10,7 +10,6 @@ class RecipeNotifier extends AsyncNotifier<List<Recipe>> {
   }
 
   Future<void> createRecipe(String name) async {
-    state = const AsyncLoading<List<Recipe>>().copyWithPrevious(state);
     state = await AsyncValue.guard(() async {
       await ref.read(recipeRepositoryProvider).createRecipe(name);
       return ref.read(recipeRepositoryProvider).getAllRecipes();
@@ -23,7 +22,6 @@ class RecipeNotifier extends AsyncNotifier<List<Recipe>> {
     double quantity,
     String units,
   ) async {
-    state = const AsyncLoading<List<Recipe>>().copyWithPrevious(state);
     state = await AsyncValue.guard(() async {
       await ref
           .read(recipeRepositoryProvider)
@@ -33,7 +31,6 @@ class RecipeNotifier extends AsyncNotifier<List<Recipe>> {
   }
 
   Future<void> addInstruction(String recipeId, String text) async {
-    state = const AsyncLoading<List<Recipe>>().copyWithPrevious(state);
     state = await AsyncValue.guard(() async {
       await ref.read(recipeRepositoryProvider).addInstruction(recipeId, text);
       return ref.read(recipeRepositoryProvider).getAllRecipes();
@@ -41,7 +38,6 @@ class RecipeNotifier extends AsyncNotifier<List<Recipe>> {
   }
 
   Future<void> updateRecipeName(String recipeId, String name) async {
-    state = const AsyncLoading<List<Recipe>>().copyWithPrevious(state);
     state = await AsyncValue.guard(() async {
       await ref.read(recipeRepositoryProvider).updateRecipeName(recipeId, name);
       return ref.read(recipeRepositoryProvider).getAllRecipes();
@@ -54,7 +50,6 @@ class RecipeNotifier extends AsyncNotifier<List<Recipe>> {
     required double quantity,
     required String units,
   }) async {
-    state = const AsyncLoading<List<Recipe>>().copyWithPrevious(state);
     state = await AsyncValue.guard(() async {
       await ref
           .read(recipeRepositoryProvider)
@@ -67,7 +62,6 @@ class RecipeNotifier extends AsyncNotifier<List<Recipe>> {
     required String instructionId,
     required String text,
   }) async {
-    state = const AsyncLoading<List<Recipe>>().copyWithPrevious(state);
     state = await AsyncValue.guard(() async {
       await ref
           .read(recipeRepositoryProvider)

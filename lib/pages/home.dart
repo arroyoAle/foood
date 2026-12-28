@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:foood/pages/recipe.dart';
 import 'package:foood/pages/shopping_lists/shopping_list_screen.dart';

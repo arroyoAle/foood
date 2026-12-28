@@ -17,9 +17,6 @@ class MealPlanNotifier extends AsyncNotifier<List<MealPlanEntryModel>> {
     required String recipeId,
     int servings = 1,
   }) async {
-    state = const AsyncLoading<List<MealPlanEntryModel>>().copyWithPrevious(
-      state,
-    );
     state = await AsyncValue.guard(() async {
       final weekStartDate = ref.read(selectedWeekProvider);
       await ref
@@ -44,9 +41,6 @@ class MealPlanNotifier extends AsyncNotifier<List<MealPlanEntryModel>> {
     required int mainServings,
     required List<({String recipeId, int servings})> sides,
   }) async {
-    state = const AsyncLoading<List<MealPlanEntryModel>>().copyWithPrevious(
-      state,
-    );
     state = await AsyncValue.guard(() async {
       final weekStartDate = ref.read(selectedWeekProvider);
       await ref
@@ -66,9 +60,6 @@ class MealPlanNotifier extends AsyncNotifier<List<MealPlanEntryModel>> {
   }
 
   Future<void> removeRecipeFromMeal(String entryRecipeId) async {
-    state = const AsyncLoading<List<MealPlanEntryModel>>().copyWithPrevious(
-      state,
-    );
     state = await AsyncValue.guard(() async {
       final weekStartDate = ref.read(selectedWeekProvider);
       await ref
@@ -81,9 +72,6 @@ class MealPlanNotifier extends AsyncNotifier<List<MealPlanEntryModel>> {
   }
 
   Future<void> updateServings(String entryRecipeId, int servings) async {
-    state = const AsyncLoading<List<MealPlanEntryModel>>().copyWithPrevious(
-      state,
-    );
     state = await AsyncValue.guard(() async {
       final weekStartDate = ref.read(selectedWeekProvider);
       await ref
