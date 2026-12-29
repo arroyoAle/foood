@@ -15,7 +15,6 @@ class AllListsNotifier extends AsyncNotifier<List<ShoppingList>> {
       throw Exception('A list with this name already exists.');
     }
 
-    state = const AsyncLoading<List<ShoppingList>>().copyWithPrevious(state);
     state = await AsyncValue.guard(() async {
       await db.shoppingDao.createList(name);
       return db.shoppingDao.getAllLists();

@@ -3407,7 +3407,7 @@ final class $$ItemsTableReferences
   static MultiTypedResultKey<$PantryItemsTable, List<PantryItem>>
   _pantryItemsRefsTable(_$AppDatabase db) => MultiTypedResultKey.fromTable(
     db.pantryItems,
-    aliasName: $_aliasNameGenerator(db.items.id, db.pantryItems.itemId),
+    aliasName: 'items__id__pantry_items__item_id',
   );
 
   $$PantryItemsTableProcessedTableManager get pantryItemsRefs {
@@ -3426,10 +3426,7 @@ final class $$ItemsTableReferences
   _shoppingListItemsRefsTable(_$AppDatabase db) =>
       MultiTypedResultKey.fromTable(
         db.shoppingListItems,
-        aliasName: $_aliasNameGenerator(
-          db.items.id,
-          db.shoppingListItems.itemId,
-        ),
+        aliasName: 'items__id__shopping_list_items__item_id',
       );
 
   $$ShoppingListItemsTableProcessedTableManager get shoppingListItemsRefs {
@@ -3450,10 +3447,7 @@ final class $$ItemsTableReferences
   _recipeIngredientsRefsTable(_$AppDatabase db) =>
       MultiTypedResultKey.fromTable(
         db.recipeIngredients,
-        aliasName: $_aliasNameGenerator(
-          db.items.id,
-          db.recipeIngredients.itemId,
-        ),
+        aliasName: 'items__id__recipe_ingredients__item_id',
       );
 
   $$RecipeIngredientsTableProcessedTableManager get recipeIngredientsRefs {
@@ -3766,8 +3760,10 @@ class $$ItemsTableTableManager
               ),
           withReferenceMapper: (p0) => p0
               .map(
-                (e) =>
-                    (e.readTable(table), $$ItemsTableReferences(db, table, e)),
+                (e) => (
+                  e.readTable<$ItemsTable, Item>(table),
+                  $$ItemsTableReferences(db, table, e),
+                ),
               )
               .toList(),
           prefetchHooksCallback:
@@ -3787,10 +3783,11 @@ class $$ItemsTableTableManager
                   getPrefetchedDataCallback: (items) async {
                     return [
                       if (pantryItemsRefs)
-                        await $_getPrefetchedData<
+                        await $_getPrefetchedDataByColumns<
                           Item,
                           $ItemsTable,
-                          PantryItem
+                          PantryItem,
+                          $PantryItemsTable
                         >(
                           currentTable: table,
                           referencedTable: $$ItemsTableReferences
@@ -3801,17 +3798,16 @@ class $$ItemsTableTableManager
                                 table,
                                 p0,
                               ).pantryItemsRefs,
-                          referencedItemsForCurrentItem:
-                              (item, referencedItems) => referencedItems.where(
-                                (e) => e.itemId == item.id,
-                              ),
+                          currentColumn: 'id',
+                          referencedColumn: 'item_id',
                           typedResults: items,
                         ),
                       if (shoppingListItemsRefs)
-                        await $_getPrefetchedData<
+                        await $_getPrefetchedDataByColumns<
                           Item,
                           $ItemsTable,
-                          ShoppingListItem
+                          ShoppingListItem,
+                          $ShoppingListItemsTable
                         >(
                           currentTable: table,
                           referencedTable: $$ItemsTableReferences
@@ -3822,17 +3818,16 @@ class $$ItemsTableTableManager
                                 table,
                                 p0,
                               ).shoppingListItemsRefs,
-                          referencedItemsForCurrentItem:
-                              (item, referencedItems) => referencedItems.where(
-                                (e) => e.itemId == item.id,
-                              ),
+                          currentColumn: 'id',
+                          referencedColumn: 'item_id',
                           typedResults: items,
                         ),
                       if (recipeIngredientsRefs)
-                        await $_getPrefetchedData<
+                        await $_getPrefetchedDataByColumns<
                           Item,
                           $ItemsTable,
-                          RecipeIngredient
+                          RecipeIngredient,
+                          $RecipeIngredientsTable
                         >(
                           currentTable: table,
                           referencedTable: $$ItemsTableReferences
@@ -3843,10 +3838,8 @@ class $$ItemsTableTableManager
                                 table,
                                 p0,
                               ).recipeIngredientsRefs,
-                          referencedItemsForCurrentItem:
-                              (item, referencedItems) => referencedItems.where(
-                                (e) => e.itemId == item.id,
-                              ),
+                          currentColumn: 'id',
+                          referencedColumn: 'item_id',
                           typedResults: items,
                         ),
                     ];
@@ -3896,9 +3889,8 @@ final class $$PantryItemsTableReferences
     extends BaseReferences<_$AppDatabase, $PantryItemsTable, PantryItem> {
   $$PantryItemsTableReferences(super.$_db, super.$_table, super.$_typedResult);
 
-  static $ItemsTable _itemIdTable(_$AppDatabase db) => db.items.createAlias(
-    $_aliasNameGenerator(db.pantryItems.itemId, db.items.id),
-  );
+  static $ItemsTable _itemIdTable(_$AppDatabase db) =>
+      db.items.createAlias('pantry_items__item_id__items__id');
 
   $$ItemsTableProcessedTableManager get itemId {
     final $_column = $_itemColumn<String>('item_id')!;
@@ -4110,7 +4102,7 @@ class $$PantryItemsTableTableManager
           withReferenceMapper: (p0) => p0
               .map(
                 (e) => (
-                  e.readTable(table),
+                  e.readTable<$PantryItemsTable, PantryItem>(table),
                   $$PantryItemsTableReferences(db, table, e),
                 ),
               )
@@ -4201,10 +4193,7 @@ final class $$ShoppingListsTableReferences
   _shoppingListItemsRefsTable(_$AppDatabase db) =>
       MultiTypedResultKey.fromTable(
         db.shoppingListItems,
-        aliasName: $_aliasNameGenerator(
-          db.shoppingLists.id,
-          db.shoppingListItems.shoppingListId,
-        ),
+        aliasName: 'shopping_lists__id__shopping_list_items__shopping_list_id',
       );
 
   $$ShoppingListItemsTableProcessedTableManager get shoppingListItemsRefs {
@@ -4397,7 +4386,7 @@ class $$ShoppingListsTableTableManager
           withReferenceMapper: (p0) => p0
               .map(
                 (e) => (
-                  e.readTable(table),
+                  e.readTable<$ShoppingListsTable, ShoppingList>(table),
                   $$ShoppingListsTableReferences(db, table, e),
                 ),
               )
@@ -4412,10 +4401,11 @@ class $$ShoppingListsTableTableManager
               getPrefetchedDataCallback: (items) async {
                 return [
                   if (shoppingListItemsRefs)
-                    await $_getPrefetchedData<
+                    await $_getPrefetchedDataByColumns<
                       ShoppingList,
                       $ShoppingListsTable,
-                      ShoppingListItem
+                      ShoppingListItem,
+                      $ShoppingListItemsTable
                     >(
                       currentTable: table,
                       referencedTable: $$ShoppingListsTableReferences
@@ -4426,10 +4416,8 @@ class $$ShoppingListsTableTableManager
                             table,
                             p0,
                           ).shoppingListItemsRefs,
-                      referencedItemsForCurrentItem: (item, referencedItems) =>
-                          referencedItems.where(
-                            (e) => e.shoppingListId == item.id,
-                          ),
+                      currentColumn: 'id',
+                      referencedColumn: 'shopping_list_id',
                       typedResults: items,
                     ),
                 ];
@@ -4494,13 +4482,9 @@ final class $$ShoppingListItemsTableReferences
     super.$_typedResult,
   );
 
-  static $ShoppingListsTable _shoppingListIdTable(_$AppDatabase db) =>
-      db.shoppingLists.createAlias(
-        $_aliasNameGenerator(
-          db.shoppingListItems.shoppingListId,
-          db.shoppingLists.id,
-        ),
-      );
+  static $ShoppingListsTable _shoppingListIdTable(_$AppDatabase db) => db
+      .shoppingLists
+      .createAlias('shopping_list_items__shopping_list_id__shopping_lists__id');
 
   $$ShoppingListsTableProcessedTableManager get shoppingListId {
     final $_column = $_itemColumn<String>('shopping_list_id')!;
@@ -4516,9 +4500,8 @@ final class $$ShoppingListItemsTableReferences
     );
   }
 
-  static $ItemsTable _itemIdTable(_$AppDatabase db) => db.items.createAlias(
-    $_aliasNameGenerator(db.shoppingListItems.itemId, db.items.id),
-  );
+  static $ItemsTable _itemIdTable(_$AppDatabase db) =>
+      db.items.createAlias('shopping_list_items__item_id__items__id');
 
   $$ItemsTableProcessedTableManager get itemId {
     final $_column = $_itemColumn<String>('item_id')!;
@@ -4882,7 +4865,7 @@ class $$ShoppingListItemsTableTableManager
           withReferenceMapper: (p0) => p0
               .map(
                 (e) => (
-                  e.readTable(table),
+                  e.readTable<$ShoppingListItemsTable, ShoppingListItem>(table),
                   $$ShoppingListItemsTableReferences(db, table, e),
                 ),
               )
@@ -4984,10 +4967,7 @@ final class $$RecipesTableReferences
   _recipeIngredientsRefsTable(_$AppDatabase db) =>
       MultiTypedResultKey.fromTable(
         db.recipeIngredients,
-        aliasName: $_aliasNameGenerator(
-          db.recipes.id,
-          db.recipeIngredients.recipeId,
-        ),
+        aliasName: 'recipes__id__recipe_ingredients__recipe_id',
       );
 
   $$RecipeIngredientsTableProcessedTableManager get recipeIngredientsRefs {
@@ -5007,7 +4987,7 @@ final class $$RecipesTableReferences
   static MultiTypedResultKey<$InstructionsTable, List<Instruction>>
   _instructionsRefsTable(_$AppDatabase db) => MultiTypedResultKey.fromTable(
     db.instructions,
-    aliasName: $_aliasNameGenerator(db.recipes.id, db.instructions.recipeId),
+    aliasName: 'recipes__id__instructions__recipe_id',
   );
 
   $$InstructionsTableProcessedTableManager get instructionsRefs {
@@ -5029,10 +5009,7 @@ final class $$RecipesTableReferences
   _mealPlanEntryRecipesRefsTable(_$AppDatabase db) =>
       MultiTypedResultKey.fromTable(
         db.mealPlanEntryRecipes,
-        aliasName: $_aliasNameGenerator(
-          db.recipes.id,
-          db.mealPlanEntryRecipes.recipeId,
-        ),
+        aliasName: 'recipes__id__meal_plan_entry_recipes__recipe_id',
       );
 
   $$MealPlanEntryRecipesTableProcessedTableManager
@@ -5304,7 +5281,7 @@ class $$RecipesTableTableManager
           withReferenceMapper: (p0) => p0
               .map(
                 (e) => (
-                  e.readTable(table),
+                  e.readTable<$RecipesTable, Recipe>(table),
                   $$RecipesTableReferences(db, table, e),
                 ),
               )
@@ -5326,10 +5303,11 @@ class $$RecipesTableTableManager
                   getPrefetchedDataCallback: (items) async {
                     return [
                       if (recipeIngredientsRefs)
-                        await $_getPrefetchedData<
+                        await $_getPrefetchedDataByColumns<
                           Recipe,
                           $RecipesTable,
-                          RecipeIngredient
+                          RecipeIngredient,
+                          $RecipeIngredientsTable
                         >(
                           currentTable: table,
                           referencedTable: $$RecipesTableReferences
@@ -5340,17 +5318,16 @@ class $$RecipesTableTableManager
                                 table,
                                 p0,
                               ).recipeIngredientsRefs,
-                          referencedItemsForCurrentItem:
-                              (item, referencedItems) => referencedItems.where(
-                                (e) => e.recipeId == item.id,
-                              ),
+                          currentColumn: 'id',
+                          referencedColumn: 'recipe_id',
                           typedResults: items,
                         ),
                       if (instructionsRefs)
-                        await $_getPrefetchedData<
+                        await $_getPrefetchedDataByColumns<
                           Recipe,
                           $RecipesTable,
-                          Instruction
+                          Instruction,
+                          $InstructionsTable
                         >(
                           currentTable: table,
                           referencedTable: $$RecipesTableReferences
@@ -5361,17 +5338,16 @@ class $$RecipesTableTableManager
                                 table,
                                 p0,
                               ).instructionsRefs,
-                          referencedItemsForCurrentItem:
-                              (item, referencedItems) => referencedItems.where(
-                                (e) => e.recipeId == item.id,
-                              ),
+                          currentColumn: 'id',
+                          referencedColumn: 'recipe_id',
                           typedResults: items,
                         ),
                       if (mealPlanEntryRecipesRefs)
-                        await $_getPrefetchedData<
+                        await $_getPrefetchedDataByColumns<
                           Recipe,
                           $RecipesTable,
-                          MealPlanEntryRecipe
+                          MealPlanEntryRecipe,
+                          $MealPlanEntryRecipesTable
                         >(
                           currentTable: table,
                           referencedTable: $$RecipesTableReferences
@@ -5382,10 +5358,8 @@ class $$RecipesTableTableManager
                                 table,
                                 p0,
                               ).mealPlanEntryRecipesRefs,
-                          referencedItemsForCurrentItem:
-                              (item, referencedItems) => referencedItems.where(
-                                (e) => e.recipeId == item.id,
-                              ),
+                          currentColumn: 'id',
+                          referencedColumn: 'recipe_id',
                           typedResults: items,
                         ),
                     ];
@@ -5447,9 +5421,7 @@ final class $$RecipeIngredientsTableReferences
   );
 
   static $RecipesTable _recipeIdTable(_$AppDatabase db) =>
-      db.recipes.createAlias(
-        $_aliasNameGenerator(db.recipeIngredients.recipeId, db.recipes.id),
-      );
+      db.recipes.createAlias('recipe_ingredients__recipe_id__recipes__id');
 
   $$RecipesTableProcessedTableManager get recipeId {
     final $_column = $_itemColumn<String>('recipe_id')!;
@@ -5465,9 +5437,8 @@ final class $$RecipeIngredientsTableReferences
     );
   }
 
-  static $ItemsTable _itemIdTable(_$AppDatabase db) => db.items.createAlias(
-    $_aliasNameGenerator(db.recipeIngredients.itemId, db.items.id),
-  );
+  static $ItemsTable _itemIdTable(_$AppDatabase db) =>
+      db.items.createAlias('recipe_ingredients__item_id__items__id');
 
   $$ItemsTableProcessedTableManager get itemId {
     final $_column = $_itemColumn<String>('item_id')!;
@@ -5757,7 +5728,7 @@ class $$RecipeIngredientsTableTableManager
           withReferenceMapper: (p0) => p0
               .map(
                 (e) => (
-                  e.readTable(table),
+                  e.readTable<$RecipeIngredientsTable, RecipeIngredient>(table),
                   $$RecipeIngredientsTableReferences(db, table, e),
                 ),
               )
@@ -5860,9 +5831,7 @@ final class $$InstructionsTableReferences
   $$InstructionsTableReferences(super.$_db, super.$_table, super.$_typedResult);
 
   static $RecipesTable _recipeIdTable(_$AppDatabase db) =>
-      db.recipes.createAlias(
-        $_aliasNameGenerator(db.instructions.recipeId, db.recipes.id),
-      );
+      db.recipes.createAlias('instructions__recipe_id__recipes__id');
 
   $$RecipesTableProcessedTableManager get recipeId {
     final $_column = $_itemColumn<String>('recipe_id')!;
@@ -6076,7 +6045,7 @@ class $$InstructionsTableTableManager
           withReferenceMapper: (p0) => p0
               .map(
                 (e) => (
-                  e.readTable(table),
+                  e.readTable<$InstructionsTable, Instruction>(table),
                   $$InstructionsTableReferences(db, table, e),
                 ),
               )
@@ -6158,10 +6127,8 @@ final class $$MealPlansTableReferences
   static MultiTypedResultKey<$MealPlanEntriesTable, List<MealPlanEntry>>
   _mealPlanEntriesRefsTable(_$AppDatabase db) => MultiTypedResultKey.fromTable(
     db.mealPlanEntries,
-    aliasName: $_aliasNameGenerator(
-      db.mealPlans.weekStartDate,
-      db.mealPlanEntries.weekStartDate,
-    ),
+    aliasName:
+        'meal_plans__week_start_date__meal_plan_entries__week_start_date',
   );
 
   $$MealPlanEntriesTableProcessedTableManager get mealPlanEntriesRefs {
@@ -6321,7 +6288,7 @@ class $$MealPlansTableTableManager
           withReferenceMapper: (p0) => p0
               .map(
                 (e) => (
-                  e.readTable(table),
+                  e.readTable<$MealPlansTable, MealPlan>(table),
                   $$MealPlansTableReferences(db, table, e),
                 ),
               )
@@ -6336,10 +6303,11 @@ class $$MealPlansTableTableManager
               getPrefetchedDataCallback: (items) async {
                 return [
                   if (mealPlanEntriesRefs)
-                    await $_getPrefetchedData<
+                    await $_getPrefetchedDataByColumns<
                       MealPlan,
                       $MealPlansTable,
-                      MealPlanEntry
+                      MealPlanEntry,
+                      $MealPlanEntriesTable
                     >(
                       currentTable: table,
                       referencedTable: $$MealPlansTableReferences
@@ -6350,10 +6318,8 @@ class $$MealPlansTableTableManager
                             table,
                             p0,
                           ).mealPlanEntriesRefs,
-                      referencedItemsForCurrentItem: (item, referencedItems) =>
-                          referencedItems.where(
-                            (e) => e.weekStartDate == item.weekStartDate,
-                          ),
+                      currentColumn: 'week_start_date',
+                      referencedColumn: 'week_start_date',
                       typedResults: items,
                     ),
                 ];
@@ -6406,10 +6372,7 @@ final class $$MealPlanEntriesTableReferences
 
   static $MealPlansTable _weekStartDateTable(_$AppDatabase db) =>
       db.mealPlans.createAlias(
-        $_aliasNameGenerator(
-          db.mealPlanEntries.weekStartDate,
-          db.mealPlans.weekStartDate,
-        ),
+        'meal_plan_entries__week_start_date__meal_plans__week_start_date',
       );
 
   $$MealPlansTableProcessedTableManager get weekStartDate {
@@ -6430,14 +6393,13 @@ final class $$MealPlanEntriesTableReferences
     $MealPlanEntryRecipesTable,
     List<MealPlanEntryRecipe>
   >
-  _mealPlanEntryRecipesRefsTable(_$AppDatabase db) =>
-      MultiTypedResultKey.fromTable(
-        db.mealPlanEntryRecipes,
-        aliasName: $_aliasNameGenerator(
-          db.mealPlanEntries.id,
-          db.mealPlanEntryRecipes.mealPlanEntryId,
-        ),
-      );
+  _mealPlanEntryRecipesRefsTable(
+    _$AppDatabase db,
+  ) => MultiTypedResultKey.fromTable(
+    db.mealPlanEntryRecipes,
+    aliasName:
+        'meal_plan_entries__id__meal_plan_entry_recipes__meal_plan_entry_id',
+  );
 
   $$MealPlanEntryRecipesTableProcessedTableManager
   get mealPlanEntryRecipesRefs {
@@ -6709,7 +6671,7 @@ class $$MealPlanEntriesTableTableManager
           withReferenceMapper: (p0) => p0
               .map(
                 (e) => (
-                  e.readTable(table),
+                  e.readTable<$MealPlanEntriesTable, MealPlanEntry>(table),
                   $$MealPlanEntriesTableReferences(db, table, e),
                 ),
               )
@@ -6758,10 +6720,11 @@ class $$MealPlanEntriesTableTableManager
                   getPrefetchedDataCallback: (items) async {
                     return [
                       if (mealPlanEntryRecipesRefs)
-                        await $_getPrefetchedData<
+                        await $_getPrefetchedDataByColumns<
                           MealPlanEntry,
                           $MealPlanEntriesTable,
-                          MealPlanEntryRecipe
+                          MealPlanEntryRecipe,
+                          $MealPlanEntryRecipesTable
                         >(
                           currentTable: table,
                           referencedTable: $$MealPlanEntriesTableReferences
@@ -6772,10 +6735,8 @@ class $$MealPlanEntriesTableTableManager
                                 table,
                                 p0,
                               ).mealPlanEntryRecipesRefs,
-                          referencedItemsForCurrentItem:
-                              (item, referencedItems) => referencedItems.where(
-                                (e) => e.mealPlanEntryId == item.id,
-                              ),
+                          currentColumn: 'id',
+                          referencedColumn: 'meal_plan_entry_id',
                           typedResults: items,
                         ),
                     ];
@@ -6839,10 +6800,7 @@ final class $$MealPlanEntryRecipesTableReferences
 
   static $MealPlanEntriesTable _mealPlanEntryIdTable(_$AppDatabase db) =>
       db.mealPlanEntries.createAlias(
-        $_aliasNameGenerator(
-          db.mealPlanEntryRecipes.mealPlanEntryId,
-          db.mealPlanEntries.id,
-        ),
+        'meal_plan_entry_recipes__meal_plan_entry_id__meal_plan_entries__id',
       );
 
   $$MealPlanEntriesTableProcessedTableManager get mealPlanEntryId {
@@ -6860,9 +6818,7 @@ final class $$MealPlanEntryRecipesTableReferences
   }
 
   static $RecipesTable _recipeIdTable(_$AppDatabase db) =>
-      db.recipes.createAlias(
-        $_aliasNameGenerator(db.mealPlanEntryRecipes.recipeId, db.recipes.id),
-      );
+      db.recipes.createAlias('meal_plan_entry_recipes__recipe_id__recipes__id');
 
   $$RecipesTableProcessedTableManager get recipeId {
     final $_column = $_itemColumn<String>('recipe_id')!;
@@ -6880,10 +6836,7 @@ final class $$MealPlanEntryRecipesTableReferences
 
   static $MealPlanEntryRecipesTable _parentIdTable(_$AppDatabase db) =>
       db.mealPlanEntryRecipes.createAlias(
-        $_aliasNameGenerator(
-          db.mealPlanEntryRecipes.parentId,
-          db.mealPlanEntryRecipes.id,
-        ),
+        'meal_plan_entry_recipes__parent_id__meal_plan_entry_recipes__id',
       );
 
   $$MealPlanEntryRecipesTableProcessedTableManager? get parentId {
@@ -7256,7 +7209,9 @@ class $$MealPlanEntryRecipesTableTableManager
           withReferenceMapper: (p0) => p0
               .map(
                 (e) => (
-                  e.readTable(table),
+                  e.readTable<$MealPlanEntryRecipesTable, MealPlanEntryRecipe>(
+                    table,
+                  ),
                   $$MealPlanEntryRecipesTableReferences(db, table, e),
                 ),
               )
