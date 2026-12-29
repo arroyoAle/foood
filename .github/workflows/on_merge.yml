@@ -53,12 +53,16 @@ jobs:
         run: flutter build apk --release
 
       - name: Create Release
-        uses: softprops/action-gh-release@v2
-        with:
-          tag_name: dev-v${{ env.VERSION }}
-          name: Dev Build v${{ env.VERSION }}
-          files: build/app/outputs/flutter-apk/app-release.apk
-          draft: false
-          prerelease: true
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          gh release create "dev-v${{ env.VERSION }}" \
+            --title "Dev Build v${{ env.VERSION }}" \
+            --draft \
+            --prerelease \
+            --generate-notes
+          
+          gh release upload "dev-v${{ env.VERSION }}" \
+            "build/app/outputs/flutter-apk/app-release.apk"
+          
+          gh release edit "dev-v${{ env.VERSION }}" --draft=false
