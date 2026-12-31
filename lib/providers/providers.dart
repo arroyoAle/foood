@@ -13,6 +13,7 @@ import '../repositories/recipe_repository.dart';
 import '../repositories/meal_plan_repository.dart';
 import '../models/meal_plan.dart';
 import '../notifiers/meal_plan_notifier.dart';
+import '../notifiers/settings_notifier.dart';
 
 final databaseProvider = Provider<db.AppDatabase>((ref) {
   final database = db.AppDatabase();
@@ -116,3 +117,8 @@ final mealPlanProvider =
     AsyncNotifierProvider<MealPlanNotifier, List<MealPlanEntryModel>>(
       MealPlanNotifier.new,
     );
+
+// Settings providers
+final funkyMonkeyModeProvider = NotifierProvider<FunkyMonkeyModeNotifier, bool>(
+  FunkyMonkeyModeNotifier.new,
+);
