@@ -6,7 +6,6 @@ import '../models/item.dart';
 import '../models/recipe.dart';
 import '../notifiers/all_lists_notifier.dart';
 import '../notifiers/shopping_list_notifier.dart';
-import '../notifiers/item_notifier.dart';
 import '../notifiers/recipe_notifier.dart';
 import '../repositories/shopping_list_repository.dart';
 import '../repositories/item_repository.dart';
@@ -22,9 +21,9 @@ final databaseProvider = Provider<db.AppDatabase>((ref) {
 });
 
 // Shopping list providers
-final shoppingRepositoryProvider = Provider<ShoppingRepository>((ref) {
-  return ShoppingRepository(ref.watch(databaseProvider));
-});
+final shoppingRepositoryProvider = Provider<ShoppingRepository>(
+  (ref) => ShoppingRepository(ref.watch(databaseProvider)),
+);
 
 final activeShoppingListIdProvider = StateProvider<String>((ref) => '');
 
@@ -45,49 +44,46 @@ final allListsProvider =
 
 final listSearchQueryProvider = StateProvider<String>((ref) => '');
 
-final filteredAllListsProvider = Provider<AsyncValue<List<db.ShoppingList>>>((
-  ref,
-) {
-  final allListsAsync = ref.watch(allListsProvider);
-  final query = ref.watch(listSearchQueryProvider).toLowerCase();
+/// The part of [all] whose name contains [query].
+AsyncValue<List<T>> _search<T>(
+  AsyncValue<List<T>> all,
+  String query,
+  String Function(T) name,
+) => all.whenData(
+  (all) => [
+    for (final one in all)
+      if (name(one).toLowerCase().contains(query.toLowerCase())) one,
+  ],
+);
 
-  return allListsAsync.whenData((lists) {
-    if (query.isEmpty) return lists;
-    return lists
-        .where((list) => list.name.toLowerCase().contains(query))
-        .toList();
-  });
-});
+final filteredAllListsProvider = Provider<AsyncValue<List<db.ShoppingList>>>(
+  (ref) => _search(
+    ref.watch(allListsProvider),
+    ref.watch(listSearchQueryProvider),
+    (list) => list.name,
+  ),
+);
 
 // Item providers
-final itemRepositoryProvider = Provider<ItemRepository>((ref) {
-  return ItemRepository(ref.watch(databaseProvider));
+final itemsProvider = FutureProvider<List<Item>>((ref) {
+  final database = ref.read(databaseProvider);
+  return database.select(database.items).map((row) => row.toModel()).get();
 });
-
-final itemsProvider = AsyncNotifierProvider<ItemNotifier, List<Item>>(
-  ItemNotifier.new,
-);
 
 final itemSearchQueryProvider = StateProvider<String>((ref) => '');
 
-final filteredShoppingListProvider = Provider<AsyncValue<List<ListItem>>>((
-  ref,
-) {
-  final listAsync = ref.watch(shoppingListProvider);
-  final query = ref.watch(itemSearchQueryProvider).toLowerCase();
-
-  return listAsync.whenData((items) {
-    if (query.isEmpty) return items;
-    return items
-        .where((item) => item.item.name.toLowerCase().contains(query))
-        .toList();
-  });
-});
+final filteredShoppingListProvider = Provider<AsyncValue<List<ListItem>>>(
+  (ref) => _search(
+    ref.watch(shoppingListProvider),
+    ref.watch(itemSearchQueryProvider),
+    (listItem) => listItem.item.name,
+  ),
+);
 
 // Recipe providers
-final recipeRepositoryProvider = Provider<RecipeRepository>((ref) {
-  return RecipeRepository(ref.watch(databaseProvider));
-});
+final recipeRepositoryProvider = Provider<RecipeRepository>(
+  (ref) => RecipeRepository(ref.watch(databaseProvider)),
+);
 
 final activeRecipeIdProvider = StateProvider<String>((ref) => '');
 
@@ -96,33 +92,24 @@ final recipesProvider = AsyncNotifierProvider<RecipeNotifier, List<Recipe>>(
 );
 
 final selectedRecipeProvider = Provider<AsyncValue<Recipe?>>((ref) {
-  final recipesAsync = ref.watch(recipesProvider);
-  final activeId = ref.watch(activeRecipeIdProvider);
-
-  return recipesAsync.whenData((recipes) {
-    if (activeId.isEmpty) return null;
-    try {
-      return recipes.firstWhere((r) => r.id == activeId);
-    } catch (_) {
-      return null;
-    }
-  });
+  final id = ref.watch(activeRecipeIdProvider);
+  return ref
+      .watch(recipesProvider)
+      .whenData((all) => all.where((recipe) => recipe.id == id).firstOrNull);
 });
 
 // Meal Plan providers
-final mealPlanRepositoryProvider = Provider<MealPlanRepository>((ref) {
-  return MealPlanRepository(
+final mealPlanRepositoryProvider = Provider<MealPlanRepository>(
+  (ref) => MealPlanRepository(
     ref.watch(databaseProvider),
     ref.watch(recipeRepositoryProvider),
-  );
-});
+  ),
+);
 
 final selectedWeekProvider = StateProvider<DateTime>((ref) {
   final now = DateTime.now().toUtc();
-  final date = DateTime.utc(now.year, now.month, now.day);
-  // Find the most recent Monday
-  // In Dart, Monday is 1, Sunday is 7.
-  return date.subtract(Duration(days: date.weekday - 1));
+  // The most recent Monday, which is weekday 1.
+  return DateTime.utc(now.year, now.month, now.day - now.weekday + 1);
 });
 
 final mealPlanProvider =

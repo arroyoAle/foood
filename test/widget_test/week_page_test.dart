@@ -197,12 +197,13 @@ void main() {
   ) async {
     // 1. Prepare data
     final recipe = await recipeRepository.createRecipe('Steak');
-    await mealPlanRepository.addRecipeToMeal(
+    await mealPlanRepository.addMealWithSides(
       weekStartDate: monday,
       date: monday,
       mealType: 'Dinner',
-      recipeId: recipe.id,
-      servings: 1,
+      mainRecipeId: recipe.id,
+      mainServings: 1,
+      sides: [],
     );
 
     await pumpWeekPage(tester);

@@ -4,6 +4,7 @@ import 'package:uuid/uuid.dart';
 import '../data/database.dart' as database;
 import '../models/list_item.dart';
 import '../models/item.dart';
+import 'item_repository.dart';
 
 const _uuid = Uuid();
 
@@ -18,27 +19,16 @@ class ShoppingRepository {
     String category = 'Uncategorised',
   }) async {
     final existing = await db.shoppingDao.findItemByName(name);
+    if (existing != null) return existing.toModel();
 
-    if (existing != null) {
-      return Item(
-        id: existing.id,
-        name: existing.name,
-        defaultUnits: existing.defaultUnits,
-        category: existing.category,
-      );
-    }
-
-    final id = _uuid.v4();
-    await db.shoppingDao.insertItem(
-      database.ItemsCompanion.insert(
-        id: id,
-        name: name,
-        defaultUnits: units,
-        category: Value(category),
-      ),
+    final item = database.Item(
+      id: _uuid.v4(),
+      name: name,
+      defaultUnits: units,
+      category: category,
     );
-
-    return Item(id: id, name: name, defaultUnits: units, category: category);
+    await db.items.insertOne(item);
+    return item.toModel();
   }
 
   Future<ListItem> addManualItem({
@@ -47,7 +37,7 @@ class ShoppingRepository {
     required double quantity,
     required String units,
     String? category,
-  }) async {
+  }) => db.transaction(() async {
     final item = await findOrCreateItem(
       name: name,
       units: units,
@@ -55,62 +45,40 @@ class ShoppingRepository {
     );
 
     final inPantry = await db.shoppingDao.getPantryStock(item.id);
-    final toBuy = (quantity - inPantry).clamp(0.0, quantity);
-    final id = _uuid.v4();
-    final ordering = await db.shoppingDao.getNextOrdering(shoppingListId);
-
-    await db.shoppingDao.insertShoppingListItem(
-      database.ShoppingListItemsCompanion.insert(
-        id: id,
-        shoppingListId: shoppingListId,
-        itemId: item.id,
-        quantityRequired: quantity,
-        quantityInPantry: inPantry,
-        quantityToBuy: toBuy,
-        units: units,
-        selected: const Value(false),
-        ordering: ordering,
-      ),
-    );
-
-    return ListItem(
-      id: id,
+    final row = database.ShoppingListItem(
+      id: _uuid.v4(),
+      shoppingListId: shoppingListId,
       itemId: item.id,
-      item: item,
       quantityRequired: quantity,
       quantityInPantry: inPantry,
-      quantityToBuy: toBuy,
+      quantityToBuy: (quantity - inPantry).clamp(0.0, quantity),
       units: units,
       selected: false,
-      ordering: ordering,
+      ordering: await db.shoppingDao.getNextOrdering(shoppingListId),
     );
-  }
+    await db.shoppingListItems.insertOne(row);
+    return _toModel(row, item);
+  });
 
-  Future<List<ListItem>> getList(String shoppingListId) async {
-    final rows = await db.shoppingDao.getItemsWithDetails(shoppingListId);
+  Future<List<ListItem>> getList(String shoppingListId) async => [
+    for (final row in await db.shoppingDao.getItemsWithDetails(shoppingListId))
+      _toModel(
+        row.readTable(db.shoppingListItems),
+        row.readTable(db.items).toModel(),
+      ),
+  ];
 
-    return rows.map((row) {
-      final listItem = row.readTable(db.shoppingListItems);
-      final item = row.readTable(db.items);
-
-      return ListItem(
-        id: listItem.id,
-        itemId: listItem.itemId,
-        item: Item(
-          id: item.id,
-          name: item.name,
-          defaultUnits: item.defaultUnits,
-          category: item.category,
-        ),
-        quantityRequired: listItem.quantityRequired,
-        quantityInPantry: listItem.quantityInPantry,
-        quantityToBuy: listItem.quantityToBuy,
-        units: listItem.units,
-        selected: listItem.selected,
-        ordering: listItem.ordering,
+  static ListItem _toModel(database.ShoppingListItem row, Item item) =>
+      ListItem(
+        id: row.id,
+        item: item,
+        quantityRequired: row.quantityRequired,
+        quantityInPantry: row.quantityInPantry,
+        quantityToBuy: row.quantityToBuy,
+        units: row.units,
+        selected: row.selected,
+        ordering: row.ordering,
       );
-    }).toList();
-  }
 
   Future<void> updateSelected(String listItemId, bool selected) =>
       db.shoppingDao.updateSelected(listItemId, selected);
@@ -122,25 +90,24 @@ class ShoppingRepository {
     required double quantity,
     required String units,
     required String category,
-  }) async {
-    // Update the underlying Item
-    await db.shoppingDao.updateItem(
-      id: itemId,
-      name: name,
-      category: category,
-      units: units,
+  }) => db.transaction(() async {
+    await (db.update(db.items)..where((t) => t.id.equals(itemId))).write(
+      database.ItemsCompanion(
+        name: Value(name),
+        category: Value(category),
+        defaultUnits: Value(units),
+      ),
     );
 
-    // Calculate new quantityToBuy
     final inPantry = await db.shoppingDao.getPantryStock(itemId);
-    final toBuy = (quantity - inPantry).clamp(0.0, quantity);
-
-    // Update the ShoppingListItem
-    await db.shoppingDao.updateShoppingListItem(
-      id: listItemId,
-      quantityRequired: quantity,
-      quantityToBuy: toBuy,
-      units: units,
+    await (db.update(
+      db.shoppingListItems,
+    )..where((t) => t.id.equals(listItemId))).write(
+      database.ShoppingListItemsCompanion(
+        quantityRequired: Value(quantity),
+        quantityToBuy: Value((quantity - inPantry).clamp(0.0, quantity)),
+        units: Value(units),
+      ),
     );
-  }
+  });
 }

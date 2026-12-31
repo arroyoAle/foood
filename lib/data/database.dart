@@ -121,26 +121,21 @@ class ShoppingDao extends DatabaseAccessor<AppDatabase>
     with _$ShoppingDaoMixin {
   ShoppingDao(super.db);
 
-  Future<List<TypedResult>> getItemsWithDetails(String listId) {
-    final query =
-        select(shoppingListItems).join([
-            innerJoin(items, items.id.equalsExp(shoppingListItems.itemId)),
-          ])
-          ..where(shoppingListItems.shoppingListId.equals(listId))
-          ..orderBy([
-            OrderingTerm.asc(shoppingListItems.ordering),
-            OrderingTerm.asc(items.category),
-            OrderingTerm.asc(items.name),
-          ]);
+  Future<List<TypedResult>> getItemsWithDetails(String listId) =>
+      (select(shoppingListItems).join([
+              innerJoin(items, items.id.equalsExp(shoppingListItems.itemId)),
+            ])
+            ..where(shoppingListItems.shoppingListId.equals(listId))
+            ..orderBy([
+              OrderingTerm.asc(shoppingListItems.ordering),
+              OrderingTerm.asc(items.category),
+              OrderingTerm.asc(items.name),
+            ]))
+          .get();
 
-    return query.get();
-  }
-
-  Future<Item?> findItemByName(String name) {
-    return (select(items)
-          ..where((i) => i.name.lower().equals(name.toLowerCase())))
-        .getSingleOrNull();
-  }
+  Future<Item?> findItemByName(String name) => (select(
+    items,
+  )..where((i) => i.name.lower().equals(name.toLowerCase()))).getSingleOrNull();
 
   Future<double> getPantryStock(String itemId) async {
     final row = await (select(
@@ -148,11 +143,6 @@ class ShoppingDao extends DatabaseAccessor<AppDatabase>
     )..where((p) => p.itemId.equals(itemId))).getSingleOrNull();
     return row?.quantity ?? 0;
   }
-
-  Future<void> insertItem(Insertable<Item> item) => into(items).insert(item);
-
-  Future<void> insertShoppingListItem(Insertable<ShoppingListItem> item) =>
-      into(shoppingListItems).insert(item);
 
   Future<int> getNextOrdering(String listId) async {
     final query = selectOnly(shoppingListItems)
@@ -167,69 +157,27 @@ class ShoppingDao extends DatabaseAccessor<AppDatabase>
         ShoppingListItemsCompanion(selected: Value(selected)),
       );
 
-  Future<void> updateShoppingListItem({
-    required String id,
-    required double quantityRequired,
-    required double quantityToBuy,
-    required String units,
-  }) {
-    return (update(shoppingListItems)..where((i) => i.id.equals(id))).write(
-      ShoppingListItemsCompanion(
-        quantityRequired: Value(quantityRequired),
-        quantityToBuy: Value(quantityToBuy),
-        units: Value(units),
-      ),
-    );
-  }
+  Future<void> updateAllOrderings(List<({String id, int ordering})> updates) =>
+      batch((batch) {
+        for (final update in updates) {
+          batch.update(
+            shoppingListItems,
+            ShoppingListItemsCompanion(ordering: Value(update.ordering)),
+            where: (t) => t.id.equals(update.id),
+          );
+        }
+      });
 
-  Future<void> updateOrdering(String id, int ordering) {
-    return (update(shoppingListItems)..where((i) => i.id.equals(id))).write(
-      ShoppingListItemsCompanion(ordering: Value(ordering)),
-    );
-  }
-
-  Future<void> updateAllOrderings(
-    List<({String id, int ordering})> updates,
-  ) async {
-    await batch((batch) {
-      for (final update in updates) {
-        batch.update(
-          shoppingListItems,
-          ShoppingListItemsCompanion(ordering: Value(update.ordering)),
-          where: (t) => t.id.equals(update.id),
-        );
-      }
-    });
-  }
-
-  Future<void> updateItem({
-    required String id,
-    required String name,
-    required String category,
-    required String units,
-  }) {
-    return (update(items)..where((i) => i.id.equals(id))).write(
-      ItemsCompanion(
-        name: Value(name),
-        category: Value(category),
-        defaultUnits: Value(units),
-      ),
-    );
-  }
-
-  Future<List<ShoppingList>> getAllLists() {
-    return select(shoppingLists).get();
-  }
+  Future<List<ShoppingList>> getAllLists() => select(shoppingLists).get();
 
   Future<ShoppingList> createList(String name) async {
-    final id = const Uuid().v4();
-    final list = ShoppingListsCompanion.insert(
-      id: id,
+    final list = ShoppingList(
+      id: const Uuid().v4(),
       name: name,
       generatedAt: DateTime.now(),
     );
     await into(shoppingLists).insert(list);
-    return ShoppingList(id: id, name: name, generatedAt: DateTime.now());
+    return list;
   }
 }
 
@@ -239,28 +187,29 @@ class RecipeDao extends DatabaseAccessor<AppDatabase> with _$RecipeDaoMixin {
 
   Future<List<Recipe>> getAllRecipes() => select(recipes).get();
 
-  Future<List<TypedResult>> getRecipeIngredients(String recipeId) {
-    return (select(recipeIngredients).join([
+  /// Ingredients of [recipeIds], or of every recipe when it is null.
+  Future<List<TypedResult>> getIngredients({Iterable<String>? recipeIds}) {
+    final query = select(recipeIngredients).join([
       innerJoin(items, items.id.equalsExp(recipeIngredients.itemId)),
-    ])..where(recipeIngredients.recipeId.equals(recipeId))).get();
+    ])..orderBy([OrderingTerm.asc(recipeIngredients.rowId)]);
+    if (recipeIds != null) {
+      query.where(recipeIngredients.recipeId.isIn(recipeIds));
+    }
+    return query.get();
   }
 
-  Future<List<Instruction>> getRecipeInstructions(String recipeId) {
-    return (select(instructions)
-          ..where((t) => t.recipeId.equals(recipeId))
-          ..orderBy([(t) => OrderingTerm.asc(t.ordering)]))
-        .get();
+  /// Instructions of [recipeIds], or of every recipe when it is null.
+  Future<List<Instruction>> getInstructions({Iterable<String>? recipeIds}) {
+    final query = select(instructions)
+      ..orderBy([
+        (t) => OrderingTerm.asc(t.ordering),
+        (t) => OrderingTerm.asc(instructions.rowId),
+      ]);
+    if (recipeIds != null) {
+      query.where((t) => t.recipeId.isIn(recipeIds));
+    }
+    return query.get();
   }
-
-  Future<void> insertRecipe(Insertable<Recipe> recipe) =>
-      into(recipes).insert(recipe);
-
-  Future<void> insertRecipeIngredient(
-    Insertable<RecipeIngredient> ingredient,
-  ) => into(recipeIngredients).insert(ingredient);
-
-  Future<void> insertInstruction(Insertable<Instruction> instruction) =>
-      into(instructions).insert(instruction);
 
   Future<int> getNextInstructionOrdering(String recipeId) async {
     final query = selectOnly(instructions)
@@ -268,30 +217,6 @@ class RecipeDao extends DatabaseAccessor<AppDatabase> with _$RecipeDaoMixin {
       ..where(instructions.recipeId.equals(recipeId));
     final result = await query.getSingleOrNull();
     return (result?.read(instructions.ordering.max()) ?? 0) + 1;
-  }
-
-  Future<void> updateIngredient({
-    required String id,
-    required String itemId,
-    required double quantity,
-    required String units,
-  }) {
-    return (update(recipeIngredients)..where((i) => i.id.equals(id))).write(
-      RecipeIngredientsCompanion(
-        itemId: Value(itemId),
-        quantity: Value(quantity),
-        units: Value(units),
-      ),
-    );
-  }
-
-  Future<void> updateInstruction({
-    required String id,
-    required String textContent,
-  }) {
-    return (update(instructions)..where((i) => i.id.equals(id))).write(
-      InstructionsCompanion(textContent: Value(textContent)),
-    );
   }
 }
 
@@ -302,60 +227,46 @@ class MealPlanDao extends DatabaseAccessor<AppDatabase>
     with _$MealPlanDaoMixin {
   MealPlanDao(super.db);
 
-  Future<MealPlan?> getMealPlanForWeek(DateTime weekStartDate) {
-    return (select(mealPlans)
-          ..where((t) => t.weekStartDate.equals(weekStartDate.toUtc())))
-        .getSingleOrNull();
-  }
+  Future<MealPlan?> getMealPlanForWeek(DateTime weekStartDate) =>
+      (select(mealPlans)
+            ..where((t) => t.weekStartDate.equals(weekStartDate.toUtc())))
+          .getSingleOrNull();
 
-  Future<List<MealPlanEntry>> getEntriesForMealPlan(DateTime weekStartDate) {
-    return (select(mealPlanEntries)
-          ..where((t) => t.weekStartDate.equals(weekStartDate.toUtc()))
-          ..orderBy([(t) => OrderingTerm.asc(t.date)]))
-        .get();
-  }
+  Future<List<MealPlanEntry>> getEntriesForMealPlan(DateTime weekStartDate) =>
+      (select(mealPlanEntries)
+            ..where((t) => t.weekStartDate.equals(weekStartDate.toUtc()))
+            ..orderBy([(t) => OrderingTerm.asc(t.date)]))
+          .get();
 
-  Future<List<TypedResult>> getRecipesForEntry(String entryId) {
-    return (select(mealPlanEntryRecipes).join([
-            innerJoin(
-              recipes,
-              recipes.id.equalsExp(mealPlanEntryRecipes.recipeId),
-            ),
-          ])
-          ..where(mealPlanEntryRecipes.mealPlanEntryId.equals(entryId))
-          ..orderBy([OrderingTerm.asc(mealPlanEntryRecipes.ordering)]))
-        .get();
-  }
+  /// Recipes of every entry in the week, so callers need a single query.
+  Future<List<TypedResult>> getRecipesForWeek(DateTime weekStartDate) =>
+      (select(mealPlanEntryRecipes).join([
+              innerJoin(
+                mealPlanEntries,
+                mealPlanEntries.id.equalsExp(
+                  mealPlanEntryRecipes.mealPlanEntryId,
+                ),
+                useColumns: false,
+              ),
+              innerJoin(
+                recipes,
+                recipes.id.equalsExp(mealPlanEntryRecipes.recipeId),
+              ),
+            ])
+            ..where(mealPlanEntries.weekStartDate.equals(weekStartDate.toUtc()))
+            ..orderBy([
+              OrderingTerm.asc(mealPlanEntryRecipes.ordering),
+              OrderingTerm.asc(mealPlanEntryRecipes.rowId),
+            ]))
+          .get();
 
-  Future<void> insertMealPlan(Insertable<MealPlan> mealPlan) =>
-      into(mealPlans).insert(mealPlan);
-
-  Future<void> insertMealPlanEntry(Insertable<MealPlanEntry> entry) =>
-      into(mealPlanEntries).insert(entry);
-
-  Future<void> insertMealPlanEntryRecipe(
-    Insertable<MealPlanEntryRecipe> entryRecipe,
-  ) => into(mealPlanEntryRecipes).insert(entryRecipe);
-
-  Future<void> deleteMealPlanEntry(String id) =>
-      (delete(mealPlanEntries)..where((t) => t.id.equals(id))).go();
-
-  Future<void> deleteMealPlanEntryRecipe(String id) async {
+  Future<void> deleteMealPlanEntryRecipe(String id) => transaction(() async {
     // Also delete any sides where this recipe is the parent
     await (delete(
       mealPlanEntryRecipes,
     )..where((t) => t.parentId.equals(id))).go();
     await (delete(mealPlanEntryRecipes)..where((t) => t.id.equals(id))).go();
-  }
-
-  Future<void> updateMealPlanEntryRecipe({
-    required String id,
-    required int servings,
-  }) {
-    return (update(mealPlanEntryRecipes)..where((t) => t.id.equals(id))).write(
-      MealPlanEntryRecipesCompanion(servings: Value(servings)),
-    );
-  }
+  });
 }
 
 // --- Database ---
@@ -383,9 +294,6 @@ class AppDatabase extends _$AppDatabase {
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
-    onCreate: (m) async {
-      await m.createAll();
-    },
     onUpgrade: (m, from, to) async {
       if (from < 2) {
         await m.createTable(mealPlans);
@@ -405,9 +313,6 @@ class AppDatabase extends _$AppDatabase {
         await m.drop(mealPlans);
         await m.createTable(mealPlans);
         await m.createTable(mealPlanEntries);
-      }
-      if (from < 6) {
-        // No schema changes in v6, just logic fixes in DAO
       }
       if (from < 7) {
         final columnNames = await customSelect(
@@ -431,10 +336,9 @@ class AppDatabase extends _$AppDatabase {
   );
 }
 
-LazyDatabase _openConnection() {
-  return LazyDatabase(() async {
-    final dir = await getApplicationDocumentsDirectory();
-    final file = File(p.join(dir.path, 'foood_app.db'));
-    return NativeDatabase(file);
-  });
-}
+LazyDatabase _openConnection() => LazyDatabase(() async {
+  final dir = await getApplicationDocumentsDirectory();
+  final file = File(p.join(dir.path, 'foood_app.db'));
+  // Run SQLite on its own isolate so queries never block the UI.
+  return NativeDatabase.createInBackground(file);
+});

@@ -45,11 +45,12 @@ void main() {
 
       await container
           .read(mealPlanProvider.notifier)
-          .addRecipeToMeal(
+          .addMealWithSides(
             date: monday,
             mealType: 'Dinner',
-            recipeId: recipe.id,
-            servings: 2,
+            mainRecipeId: recipe.id,
+            mainServings: 2,
+            sides: [],
           );
 
       final state = await container.read(mealPlanProvider.future);
@@ -61,11 +62,12 @@ void main() {
       final recipe = await recipeRepository.createRecipe('Pasta');
       await container
           .read(mealPlanProvider.notifier)
-          .addRecipeToMeal(
+          .addMealWithSides(
             date: monday,
             mealType: 'Dinner',
-            recipeId: recipe.id,
-            servings: 2,
+            mainRecipeId: recipe.id,
+            mainServings: 2,
+            sides: [],
           );
 
       final initialState = await container.read(mealPlanProvider.future);
@@ -83,11 +85,12 @@ void main() {
       final recipe = await recipeRepository.createRecipe('Pasta');
       await container
           .read(mealPlanProvider.notifier)
-          .addRecipeToMeal(
+          .addMealWithSides(
             date: monday,
             mealType: 'Dinner',
-            recipeId: recipe.id,
-            servings: 2,
+            mainRecipeId: recipe.id,
+            mainServings: 2,
+            sides: [],
           );
 
       final initialState = await container.read(mealPlanProvider.future);
@@ -105,10 +108,12 @@ void main() {
       final recipe = await recipeRepository.createRecipe('Monday Meal');
       await container
           .read(mealPlanProvider.notifier)
-          .addRecipeToMeal(
+          .addMealWithSides(
             date: monday,
             mealType: 'Dinner',
-            recipeId: recipe.id,
+            mainRecipeId: recipe.id,
+            mainServings: 1,
+            sides: [],
           );
 
       // Verify current week has the meal
