@@ -1,31 +1,22 @@
 import 'package:material_ui/material_ui.dart';
-import 'package:foood/partials/drawer.dart';
-import 'package:foood/partials/top_bar.dart';
+import '../partials/drawer.dart';
+import '../partials/top_bar.dart';
 
-class SpinWheelPage extends StatefulWidget {
+class SpinWheelPage extends StatelessWidget {
   const SpinWheelPage({super.key});
 
-  final String title = 'Spin Wheel Page';
-
   @override
-  State<SpinWheelPage> createState() => _SpinWheelPageState();
-}
-
-class _SpinWheelPageState extends State<SpinWheelPage> {
-  @override
-  Widget build(BuildContext context) {
-    return Scaffold(
-      appBar: TopBarPartial(title: widget.title),
-      drawer: DrawerPartial(currentPage: 'spin_wheel_page'),
-      body: Center(
-        child: Column(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: <Widget>[
-            const Text('You have pushed the button this many times:'),
-            Text('test', style: Theme.of(context).textTheme.headlineMedium),
-          ],
-        ),
+  Widget build(BuildContext context) => Scaffold(
+    appBar: const TopBarPartial(title: 'Spin Wheel Page'),
+    drawer: const DrawerPartial(currentPage: 'spin_wheel_page'),
+    body: Center(
+      child: Column(
+        mainAxisAlignment: MainAxisAlignment.center,
+        children: [
+          const Text('You have pushed the button this many times:'),
+          Text('test', style: Theme.of(context).textTheme.headlineMedium),
+        ],
       ),
-    );
-  }
+    ),
+  );
 }

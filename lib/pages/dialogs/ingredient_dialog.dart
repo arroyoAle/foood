@@ -1,8 +1,8 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import '../../../providers/providers.dart';
-import '../../models/item.dart';
 import '../../models/recipe_ingredient.dart';
+import '../../partials/common.dart';
+import '../../providers/providers.dart';
 
 class IngredientDialog extends ConsumerStatefulWidget {
   final RecipeIngredient? ingredient;
@@ -14,150 +14,92 @@ class IngredientDialog extends ConsumerStatefulWidget {
 }
 
 class _IngredientDialogState extends ConsumerState<IngredientDialog> {
-  late final TextEditingController _quantityController;
-  late final TextEditingController _unitController;
-  late String? _selectedItemId;
-
-  bool get _isEditing => widget.ingredient != null;
-
-  @override
-  void initState() {
-    super.initState();
-    _quantityController = TextEditingController(
-      text: widget.ingredient?.quantity.toString() ?? '1.0',
-    );
-    _unitController = TextEditingController(
-      text: widget.ingredient?.units ?? '',
-    );
-    _selectedItemId = widget.ingredient?.itemId;
-  }
+  final _formKey = GlobalKey<FormState>();
+  late final _quantity = TextEditingController(
+    text: '${widget.ingredient?.quantity ?? 1.0}',
+  );
+  late final _unit = TextEditingController(text: widget.ingredient?.units);
+  late String? _itemId = widget.ingredient?.itemId;
 
   @override
   void dispose() {
-    _quantityController.dispose();
-    _unitController.dispose();
+    _quantity.dispose();
+    _unit.dispose();
     super.dispose();
   }
 
-  void _submit(Item item) async {
-    final quantity = double.tryParse(_quantityController.text) ?? 1.0;
-
+  Future<void> _submit() async {
+    if (!_formKey.currentState!.validate()) return;
     final notifier = ref.read(recipesProvider.notifier);
-    final recipeId = ref.read(activeRecipeIdProvider);
-
-    if (_isEditing) {
-      await notifier.updateIngredient(
-        ingredientId: widget.ingredient!.id,
-        itemId: _selectedItemId!,
-        quantity: quantity,
-        units: _unitController.text,
-      );
-    } else {
-      await notifier.addIngredient(
-        recipeId,
-        item,
-        quantity,
-        _unitController.text,
-      );
-    }
-
-    if (mounted) {
-      Navigator.of(context).pop();
-    }
+    final quantity = double.parse(_quantity.text);
+    final old = widget.ingredient;
+    await (old == null
+        ? notifier.addIngredient(
+            ref.read(activeRecipeIdProvider),
+            ref.read(itemsProvider).value!.firstWhere((i) => i.id == _itemId),
+            quantity,
+            _unit.text,
+          )
+        : notifier.updateIngredient(
+            ingredientId: old.id,
+            itemId: _itemId!,
+            quantity: quantity,
+            units: _unit.text,
+          ));
+    if (mounted) Navigator.pop(context);
   }
 
   @override
-  Widget build(BuildContext context) {
-    final itemsAsync = ref.watch(itemsProvider);
-
-    return itemsAsync.when(
-      data: (items) => AlertDialog(
-        title: Text(_isEditing ? 'Edit Ingredient' : 'Add Ingredient'),
-        content: SingleChildScrollView(
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.stretch,
+  Widget build(BuildContext context) => ref.watch(itemsProvider).view((items) {
+    final adding = widget.ingredient == null;
+    return Form(
+      key: _formKey,
+      child: FormDialog(
+        title: adding ? 'Add Ingredient' : 'Edit Ingredient',
+        confirm: adding ? 'Add' : 'Save',
+        onConfirm: _submit,
+        children: [
+          const SizedBox(height: 16),
+          DropdownButtonFormField<String>(
+            initialValue: _itemId,
+            decoration: outlined('Ingredient'),
+            items: [
+              for (final item in items)
+                DropdownMenuItem(value: item.id, child: Text(item.name)),
+            ],
+            onChanged: (id) {
+              _itemId = id;
+              _unit.text = items.firstWhere((i) => i.id == id).defaultUnits;
+            },
+            validator: (id) =>
+                id == null ? 'Please select an ingredient' : null,
+          ),
+          const SizedBox(height: 16),
+          Row(
             children: [
-              const SizedBox(height: 16),
-              DropdownButtonFormField<String>(
-                initialValue: _selectedItemId,
-                decoration: const InputDecoration(
-                  labelText: 'Ingredient',
-                  border: OutlineInputBorder(),
+              Expanded(
+                child: TextFormField(
+                  controller: _quantity,
+                  decoration: outlined('Qty'),
+                  keyboardType: TextInputType.number,
+                  validator: (value) =>
+                      double.tryParse(value!) == null ? 'Invalid' : null,
                 ),
-                items: items
-                    .map(
-                      (item) => DropdownMenuItem(
-                        value: item.id,
-                        child: Text(item.name),
-                      ),
-                    )
-                    .toList(),
-                onChanged: (value) {
-                  setState(() {
-                    _selectedItemId = value;
-                    final item = items.firstWhere((i) => i.id == value);
-                    _unitController.text = item.defaultUnits;
-                  });
-                },
-                validator: (value) =>
-                    value == null ? 'Please select an ingredient' : null,
               ),
-              const SizedBox(height: 16),
-              Row(
-                children: [
-                  Expanded(
-                    flex: 1,
-                    child: TextFormField(
-                      controller: _quantityController,
-                      decoration: const InputDecoration(
-                        labelText: 'Qty',
-                        border: OutlineInputBorder(),
-                      ),
-                      keyboardType: TextInputType.number,
-                      validator: (value) {
-                        if (value == null || double.tryParse(value) == null) {
-                          return 'Invalid';
-                        }
-                        return null;
-                      },
-                    ),
-                  ),
-                  const SizedBox(width: 16),
-                  Expanded(
-                    flex: 2,
-                    child: TextFormField(
-                      controller: _unitController,
-                      decoration: const InputDecoration(
-                        labelText: 'Unit',
-                        border: OutlineInputBorder(),
-                      ),
-                      validator: (value) =>
-                          value == null || value.isEmpty ? 'Required' : null,
-                    ),
-                  ),
-                ],
+              const SizedBox(width: 16),
+              Expanded(
+                flex: 2,
+                child: TextFormField(
+                  controller: _unit,
+                  decoration: outlined('Unit'),
+                  validator: (value) => value!.isEmpty ? 'Required' : null,
+                ),
               ),
-              const SizedBox(height: 24),
             ],
           ),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(context).pop(),
-            child: const Text('Cancel'),
-          ),
-          FilledButton(
-            onPressed: () async {
-              final item = items.firstWhere((i) => i.id == _selectedItemId);
-              _submit(item);
-            },
-            child: Text(_isEditing ? 'Save' : 'Add'),
-          ),
+          const SizedBox(height: 24),
         ],
       ),
-      loading: () => const Center(child: CircularProgressIndicator()),
-      error: (err, stack) => Center(child: Text('Error: $err')),
     );
-  }
+  });
 }

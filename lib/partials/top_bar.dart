@@ -7,23 +7,15 @@ class TopBarPartial extends StatelessWidget implements PreferredSizeWidget {
   final List<Widget>? actions;
 
   @override
-  Widget build(BuildContext context) {
-    return AppBar(
-      backgroundColor: Theme.of(context).colorScheme.inversePrimary,
-      title: Text(title),
-      actions: actions,
-      leading: Builder(
-        builder: (context) {
-          return IconButton(
-            onPressed: () {
-              Scaffold.of(context).openDrawer();
-            },
-            icon: const Icon(Icons.menu),
-          );
-        },
-      ),
-    );
-  }
+  Widget build(BuildContext context) => AppBar(
+    backgroundColor: Theme.of(context).colorScheme.inversePrimary,
+    title: Text(title),
+    actions: actions,
+    leading: IconButton(
+      onPressed: () => Scaffold.of(context).openDrawer(),
+      icon: const Icon(Icons.menu),
+    ),
+  );
 
   @override
   Size get preferredSize => const Size.fromHeight(kToolbarHeight);

@@ -1,6 +1,8 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:foood/models/list_item.dart';
+import '../../funky/funky_parts.dart';
+import '../../funky/funky_scope.dart';
+import '../../models/list_item.dart';
 import '../../providers/providers.dart';
 import '../dialogs/item_dialog.dart';
 
@@ -18,11 +20,18 @@ class ShoppingListTile extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    return Container(
+    if (isReorderMode && FunkyScope.maybeOf(context) != null) {
+      return FunkyReorderRow(listItem: listItem, index: index);
+    }
+
+    final shape = RoundedRectangleBorder(
+      borderRadius: BorderRadius.circular(12),
+    );
+    return Padding(
       padding: const EdgeInsets.fromLTRB(8, 0, 8, 8),
       child: Card(
         child: InkWell(
-          borderRadius: BorderRadius.circular(12),
+          customBorder: shape,
           onLongPress: isReorderMode
               ? null
               : () => showDialog(
@@ -34,23 +43,19 @@ class ShoppingListTile extends ConsumerWidget {
               Expanded(
                 child: CheckboxListTile(
                   contentPadding: const EdgeInsets.fromLTRB(8, 0, 16, 0),
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(12),
-                  ),
+                  shape: shape,
                   value: listItem.selected,
-                  onChanged: isReorderMode
-                      ? null
-                      : (_) => ref
-                            .read(shoppingListProvider.notifier)
-                            .toggleSelected(listItem),
+                  onChanged: (_) => ref
+                      .read(shoppingListProvider.notifier)
+                      .toggleSelected(listItem),
                   title: Text(
                     listItem.item.name,
-                    style: TextStyle(
-                      decoration: listItem.selected
-                          ? TextDecoration.lineThrough
-                          : null,
-                      color: listItem.selected ? Colors.grey : null,
-                    ),
+                    style: listItem.selected
+                        ? const TextStyle(
+                            decoration: TextDecoration.lineThrough,
+                            color: Colors.grey,
+                          )
+                        : null,
                   ),
                   secondary: isReorderMode
                       ? null

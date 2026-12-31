@@ -1,6 +1,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../models/list_item.dart';
 import '../providers/providers.dart';
+import '../repositories/shopping_list_repository.dart';
 
 class ShoppingListNotifier extends AsyncNotifier<List<ListItem>> {
   final List<String> _undoStack = [];
@@ -10,11 +11,10 @@ class ShoppingListNotifier extends AsyncNotifier<List<ListItem>> {
   Future<List<ListItem>> build() async {
     final listId = ref.watch(activeShoppingListIdProvider);
 
-    // Clear stacks when entering a new list (active ID changed)
+    // Another list was opened, so there is nothing left to undo.
     _undoStack.clear();
     _redoStack.clear();
-    // Ensure stack providers are updated immediately
-    Future.microtask(() => _updateStackProviders());
+    Future.microtask(_updateStackProviders);
 
     return ref.read(shoppingRepositoryProvider).getList(listId);
   }
@@ -24,100 +24,59 @@ class ShoppingListNotifier extends AsyncNotifier<List<ListItem>> {
     ref.read(shoppingListRedoProvider.notifier).state = _redoStack.isNotEmpty;
   }
 
+  /// Makes a change and loads the list again.
+  Future<void> _change(
+    Future<void> Function(ShoppingRepository repository, String listId) change,
+  ) async {
+    final listId = ref.read(activeShoppingListIdProvider);
+    final repository = ref.read(shoppingRepositoryProvider);
+    state = await AsyncValue.guard(() async {
+      await change(repository, listId);
+      return repository.getList(listId);
+    });
+  }
+
   Future<void> addManualItem({
     required String name,
     required double quantity,
     required String units,
     String? category,
-  }) async {
-    final listId = ref.read(activeShoppingListIdProvider);
-    final repo = ref.read(shoppingRepositoryProvider);
+  }) => _change(
+    (repository, listId) => repository.addManualItem(
+      shoppingListId: listId,
+      name: name,
+      quantity: quantity,
+      units: units,
+      category: category,
+    ),
+  );
 
-    state = await AsyncValue.guard(() async {
-      await repo.addManualItem(
-        shoppingListId: listId,
-        name: name,
-        quantity: quantity,
-        units: units,
-        category: category,
-      );
-      return repo.getList(listId);
-    });
+  Future<void> toggleSelected(ListItem listItem) async {
+    _undoStack.add(listItem.id);
+    _redoStack.clear();
+    await _toggle(listItem.id);
   }
 
-  Future<void> toggleSelected(
-    ListItem listItem, {
-    bool isUndo = false,
-    bool isRedo = false,
-  }) async {
-    final repo = ref.read(shoppingRepositoryProvider);
+  Future<void> undoLastToggle() => _moveLastToggle(_undoStack, _redoStack);
 
-    if (!isUndo && !isRedo) {
-      _undoStack.add(listItem.id);
-      _redoStack.clear();
-      _updateStackProviders();
-    }
+  Future<void> redoLastToggle() => _moveLastToggle(_redoStack, _undoStack);
 
-    if (state.value != null) {
-      state = AsyncData(
-        _updateItem(state.value!, listItem.id, !listItem.selected),
-      );
-    }
-
-    await repo.updateSelected(listItem.id, !listItem.selected);
+  Future<void> _moveLastToggle(List<String> from, List<String> to) async {
+    if (from.isEmpty) return;
+    to.add(from.removeLast());
+    await _toggle(to.last);
   }
 
-  Future<void> undoLastToggle() async {
-    if (_undoStack.isEmpty) return;
-    final itemId = _undoStack.removeLast();
-    _redoStack.add(itemId);
+  Future<void> _toggle(String id) async {
     _updateStackProviders();
-
-    if (state.value != null) {
-      final item = state.value!.firstWhere((i) => i.id == itemId);
-      await toggleSelected(item, isUndo: true);
-    }
-  }
-
-  Future<void> redoLastToggle() async {
-    if (_redoStack.isEmpty) return;
-    final itemId = _redoStack.removeLast();
-    _undoStack.add(itemId);
-    _updateStackProviders();
-
-    if (state.value != null) {
-      final item = state.value!.firstWhere((i) => i.id == itemId);
-      await toggleSelected(item, isRedo: true);
-    }
-  }
-
-  Future<void> reorderItem(ListItem item, int offset) async {
-    if (state.value == null) return;
-    final items = state.value!;
-
-    final sameCategoryItems = items
-        .where(
-          (i) =>
-              i.selected == item.selected &&
-              i.item.category == item.item.category,
-        )
-        .toList();
-    sameCategoryItems.sort((a, b) => a.ordering.compareTo(b.ordering));
-
-    final index = sameCategoryItems.indexWhere((i) => i.id == item.id);
-    final targetIndex = index + offset;
-
-    if (targetIndex < 0 || targetIndex >= sameCategoryItems.length) return;
-
-    final targetItem = sameCategoryItems[targetIndex];
-
-    final repo = ref.read(shoppingRepositoryProvider);
-    final listId = ref.read(activeShoppingListIdProvider);
-
-    await repo.db.shoppingDao.updateOrdering(item.id, targetItem.ordering);
-    await repo.db.shoppingDao.updateOrdering(targetItem.id, item.ordering);
-
-    state = AsyncData(await repo.getList(listId));
+    final items = state.value;
+    if (items == null) return;
+    final selected = !items.firstWhere((item) => item.id == id).selected;
+    state = AsyncData([
+      for (final item in items)
+        item.id == id ? item.withSelected(selected) : item,
+    ]);
+    await ref.read(shoppingRepositoryProvider).updateSelected(id, selected);
   }
 
   Future<void> reorderItemsInCategory(
@@ -127,24 +86,17 @@ class ShoppingListNotifier extends AsyncNotifier<List<ListItem>> {
   ) async {
     if (oldIndex == newIndex) return;
 
-    final movedItem = categoryItems.removeAt(oldIndex);
-    categoryItems.insert(newIndex, movedItem);
-
+    categoryItems.insert(newIndex, categoryItems.removeAt(oldIndex));
+    // The items keep the same ordering values, handed out anew.
+    final orderings = [for (final item in categoryItems) item.ordering]..sort();
     final repo = ref.read(shoppingRepositoryProvider);
-    final listId = ref.read(activeShoppingListIdProvider);
-
-    // We keep the actual ordering values from the original items but redistribute them
-    // This assumes original orderings were sorted.
-    final originalOrderings = categoryItems.map((i) => i.ordering).toList();
-    originalOrderings.sort();
-
-    final updates = <({String id, int ordering})>[];
-    for (int i = 0; i < categoryItems.length; i++) {
-      updates.add((id: categoryItems[i].id, ordering: originalOrderings[i]));
-    }
-
-    await repo.db.shoppingDao.updateAllOrderings(updates);
-    state = AsyncData(await repo.getList(listId));
+    await repo.db.shoppingDao.updateAllOrderings([
+      for (final (i, item) in categoryItems.indexed)
+        (id: item.id, ordering: orderings[i]),
+    ]);
+    state = AsyncData(
+      await repo.getList(ref.read(activeShoppingListIdProvider)),
+    );
   }
 
   Future<void> updateManualItem({
@@ -154,41 +106,14 @@ class ShoppingListNotifier extends AsyncNotifier<List<ListItem>> {
     required double quantity,
     required String units,
     required String category,
-  }) async {
-    final listId = ref.read(activeShoppingListIdProvider);
-    final repo = ref.read(shoppingRepositoryProvider);
-
-    state = await AsyncValue.guard(() async {
-      await repo.updateManualItem(
-        listItemId: listItemId,
-        itemId: itemId,
-        name: name,
-        quantity: quantity,
-        units: units,
-        category: category,
-      );
-      return repo.getList(listId);
-    });
-  }
-
-  List<ListItem> _updateItem(
-    List<ListItem> current,
-    String listItemId,
-    bool newSelected,
-  ) {
-    return current.map((listItem) {
-      if (listItem.id != listItemId) return listItem;
-      return ListItem(
-        id: listItem.id,
-        itemId: listItem.itemId,
-        item: listItem.item,
-        quantityRequired: listItem.quantityRequired,
-        quantityInPantry: listItem.quantityInPantry,
-        quantityToBuy: listItem.quantityToBuy,
-        units: listItem.units,
-        selected: newSelected,
-        ordering: listItem.ordering,
-      );
-    }).toList();
-  }
+  }) => _change(
+    (repository, _) => repository.updateManualItem(
+      listItemId: listItemId,
+      itemId: itemId,
+      name: name,
+      quantity: quantity,
+      units: units,
+      category: category,
+    ),
+  );
 }
