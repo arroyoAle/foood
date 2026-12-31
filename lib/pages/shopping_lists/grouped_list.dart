@@ -3,6 +3,9 @@ import 'dart:collection';
 import 'package:flutter/foundation.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import '../../funky/funky_parts.dart';
+import '../../funky/funky_scope.dart';
+import '../../funky/funky_stage.dart';
 import '../../models/list_item.dart';
 import '../../providers/providers.dart';
 import 'shopping_list_tile.dart';
@@ -144,6 +147,7 @@ class _CategoryExpansionTileState
   @override
   Widget build(BuildContext context) {
     final colors = Theme.of(context).colorScheme;
+    final funky = FunkyScope.maybeOf(context);
     final shape = RoundedRectangleBorder(
       borderRadius: BorderRadius.circular(12),
     );
@@ -166,19 +170,25 @@ class _CategoryExpansionTileState
         onExpansionChanged: (expanded) =>
             setState(() => _isExpanded = expanded),
         children: [
-          ReorderableListView.builder(
-            shrinkWrap: true,
-            physics: const NeverScrollableScrollPhysics(),
-            itemCount: widget.categoryItems.length,
-            buildDefaultDragHandles: false, // We use custom handle
-            itemBuilder: (context, index) => _buildTile(index),
-            onReorderItem: (oldIndex, newIndex) => ref
-                .read(shoppingListProvider.notifier)
-                .reorderItemsInCategory(
-                  widget.categoryItems,
-                  oldIndex,
-                  newIndex,
-                ),
+          FunkyRails(
+            visible: funky?.reorderMode ?? false,
+            child: ReorderableListView.builder(
+              shrinkWrap: true,
+              physics: const NeverScrollableScrollPhysics(),
+              itemCount: widget.categoryItems.length,
+              buildDefaultDragHandles: false, // We use custom handle
+              proxyDecorator: funky == null ? null : funkyDragDecorator,
+              onReorderStart: (_) => funky?.stage.onDragging(true),
+              onReorderEnd: (_) => funky?.stage.onDragging(false),
+              itemBuilder: (context, index) => _buildTile(index),
+              onReorderItem: (oldIndex, newIndex) => ref
+                  .read(shoppingListProvider.notifier)
+                  .reorderItemsInCategory(
+                    widget.categoryItems,
+                    oldIndex,
+                    newIndex,
+                  ),
+            ),
           ),
         ],
       ),

@@ -1,5 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import '../../funky/funky_stage.dart';
+import '../../partials/common.dart';
 import '../../providers/providers.dart';
 import 'grouped_list.dart';
 import '../dialogs/item_dialog.dart';
@@ -12,11 +14,11 @@ class ShoppingListScreen extends ConsumerStatefulWidget {
 }
 
 class _ShoppingListScreenState extends ConsumerState<ShoppingListScreen> {
-  final ScrollController _scrollController = ScrollController();
-  final GlobalKey _toBuyKey = GlobalKey();
-  final GlobalKey _inCartKey = GlobalKey();
+  final _scrollController = ScrollController();
+  final _searchController = TextEditingController();
+  final _toBuyKey = GlobalKey();
+  final _inCartKey = GlobalKey();
   bool _isSearching = false;
-  final TextEditingController _searchController = TextEditingController();
 
   @override
   void dispose() {
@@ -25,25 +27,42 @@ class _ShoppingListScreenState extends ConsumerState<ShoppingListScreen> {
     super.dispose();
   }
 
-  void _scrollToSection(GlobalKey key) {
-    final context = key.currentContext;
-    if (context != null) {
-      Scrollable.ensureVisible(
-        context,
-        duration: const Duration(milliseconds: 500),
-        curve: Curves.easeInOut,
-      );
+  void _search(String query) =>
+      ref.read(itemSearchQueryProvider.notifier).state = query;
+
+  void _toggleSearch() {
+    if (_isSearching) {
+      _searchController.clear();
+      _search('');
     }
+    setState(() => _isSearching = !_isSearching);
   }
+
+  void _jumpTo(GlobalKey key) {
+    final context = key.currentContext;
+    if (context == null) return;
+    Scrollable.ensureVisible(
+      context,
+      duration: const Duration(milliseconds: 500),
+      curve: Curves.easeInOut,
+    );
+  }
+
+  Widget _button(IconData icon, String? tooltip, VoidCallback? onPressed) =>
+      IconButton(icon: Icon(icon), onPressed: onPressed, tooltip: tooltip);
 
   @override
   Widget build(BuildContext context) {
+    final colors = Theme.of(context).colorScheme;
     final listAsync = ref.watch(filteredShoppingListProvider);
-    final isReorderMode = ref.watch(isReorderModeProvider);
-    final canUndo = ref.watch(shoppingListUndoProvider);
-    final canRedo = ref.watch(shoppingListRedoProvider);
+    final reorder = ref.watch(isReorderModeProvider);
+    final funky = ref.watch(funkyMonkeyModeProvider);
+    final notifier = ref.read(shoppingListProvider.notifier);
 
-    return Scaffold(
+    void toggleReorderMode() =>
+        ref.read(isReorderModeProvider.notifier).state = !reorder;
+
+    final page = Scaffold(
       appBar: AppBar(
         title: _isSearching
             ? TextField(
@@ -53,63 +72,49 @@ class _ShoppingListScreenState extends ConsumerState<ShoppingListScreen> {
                   hintText: 'Search items...',
                   border: InputBorder.none,
                 ),
-                onChanged: (value) {
-                  ref.read(itemSearchQueryProvider.notifier).state = value;
-                },
+                onChanged: _search,
+              )
+            : funky
+            ? const FunkyTitle(
+                regular: 'Shopping List',
+                reorder: 'Reorder Items',
               )
             : const Text('Shopping List'),
-        backgroundColor: Theme.of(context).colorScheme.inversePrimary,
+        backgroundColor: colors.inversePrimary,
         actions: [
-          IconButton(
-            icon: const Icon(Icons.undo),
-            onPressed: canUndo
-                ? () => ref.read(shoppingListProvider.notifier).undoLastToggle()
+          _button(
+            Icons.undo,
+            'Undo',
+            ref.watch(shoppingListUndoProvider)
+                ? notifier.undoLastToggle
                 : null,
-            tooltip: 'Undo',
           ),
-          IconButton(
-            icon: const Icon(Icons.redo),
-            onPressed: canRedo
-                ? () => ref.read(shoppingListProvider.notifier).redoLastToggle()
+          _button(
+            Icons.redo,
+            'Redo',
+            ref.watch(shoppingListRedoProvider)
+                ? notifier.redoLastToggle
                 : null,
-            tooltip: 'Redo',
           ),
-          IconButton(
-            icon: Icon(_isSearching ? Icons.close : Icons.search),
-            onPressed: () {
-              setState(() {
-                if (_isSearching) {
-                  _isSearching = false;
-                  _searchController.clear();
-                  ref.read(itemSearchQueryProvider.notifier).state = '';
-                } else {
-                  _isSearching = true;
-                }
-              });
-            },
+          _button(
+            _isSearching ? Icons.close : Icons.search,
+            null,
+            _toggleSearch,
           ),
         ],
       ),
-      body: listAsync.when(
-        loading: () => listAsync.value != null
-            ? GroupedList(
-                items: listAsync.value!,
-                scrollController: _scrollController,
-                toBuyKey: _toBuyKey,
-                inCartKey: _inCartKey,
-                isReorderMode: isReorderMode,
-              )
-            : const Center(child: CircularProgressIndicator()),
-        error: (e, _) => Center(child: Text('Error: $e')),
-        data: (items) => items.isEmpty
-            ? const Center(child: Text('No items yet'))
-            : GroupedList(
-                items: items,
-                scrollController: _scrollController,
-                toBuyKey: _toBuyKey,
-                inCartKey: _inCartKey,
-                isReorderMode: isReorderMode,
-              ),
+      body: FunkyList(
+        child: listAsync.view(
+          (items) => items.isEmpty
+              ? const Center(child: Text('No items yet'))
+              : GroupedList(
+                  items: items,
+                  scrollController: _scrollController,
+                  toBuyKey: _toBuyKey,
+                  inCartKey: _inCartKey,
+                  isReorderMode: reorder,
+                ),
+        ),
       ),
       floatingActionButtonLocation: FloatingActionButtonLocation.centerFloat,
       floatingActionButton: Row(
@@ -119,7 +124,7 @@ class _ShoppingListScreenState extends ConsumerState<ShoppingListScreen> {
             height: 56,
             padding: const EdgeInsets.symmetric(horizontal: 8),
             decoration: BoxDecoration(
-              color: Theme.of(context).colorScheme.secondaryContainer,
+              color: colors.secondaryContainer,
               borderRadius: BorderRadius.circular(28),
               boxShadow: [
                 BoxShadow(
@@ -129,40 +134,37 @@ class _ShoppingListScreenState extends ConsumerState<ShoppingListScreen> {
                 ),
               ],
             ),
-            child: IntrinsicHeight(
-              child: Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
+            child: Row(
+              children: [
+                _button(
+                  Icons.arrow_upward,
+                  'Jump to To Buy',
+                  () => _jumpTo(_toBuyKey),
+                ),
+                _button(
+                  Icons.arrow_downward,
+                  'Jump to In Cart',
+                  () => _jumpTo(_inCartKey),
+                ),
+                const VerticalDivider(
+                  width: 20,
+                  thickness: 1,
+                  indent: 12,
+                  endIndent: 12,
+                ),
+                if (funky)
+                  FunkyModeButton(
+                    reorderMode: reorder,
+                    onPressed: toggleReorderMode,
+                  )
+                else
                   IconButton(
-                    icon: const Icon(Icons.arrow_upward),
-                    onPressed: () => _scrollToSection(_toBuyKey),
-                    tooltip: 'Jump to To Buy',
+                    icon: Icon(reorder ? Icons.check : Icons.swap_vert),
+                    onPressed: toggleReorderMode,
+                    color: reorder ? colors.primary : null,
+                    tooltip: reorder ? 'Done Reordering' : 'Reorder Items',
                   ),
-                  IconButton(
-                    icon: const Icon(Icons.arrow_downward),
-                    onPressed: () => _scrollToSection(_inCartKey),
-                    tooltip: 'Jump to In Cart',
-                  ),
-                  const VerticalDivider(
-                    width: 20,
-                    thickness: 1,
-                    indent: 12,
-                    endIndent: 12,
-                  ),
-                  IconButton(
-                    icon: Icon(isReorderMode ? Icons.check : Icons.swap_vert),
-                    onPressed: () =>
-                        ref.read(isReorderModeProvider.notifier).state =
-                            !isReorderMode,
-                    color: isReorderMode
-                        ? Theme.of(context).colorScheme.primary
-                        : null,
-                    tooltip: isReorderMode
-                        ? 'Done Reordering'
-                        : 'Reorder Items',
-                  ),
-                ],
-              ),
+              ],
             ),
           ),
           const SizedBox(width: 16),
@@ -176,5 +178,7 @@ class _ShoppingListScreenState extends ConsumerState<ShoppingListScreen> {
         ],
       ),
     );
+
+    return funky ? FunkyStage(reorderMode: reorder, child: page) : page;
   }
 }
