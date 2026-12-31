@@ -35,12 +35,13 @@ void main() {
     test('addRecipeToMeal adds a recipe and creates entry', () async {
       final recipe = await recipeRepository.createRecipe('Pasta');
 
-      await mealPlanRepository.addRecipeToMeal(
+      await mealPlanRepository.addMealWithSides(
         weekStartDate: monday,
         date: monday,
         mealType: 'Dinner',
-        recipeId: recipe.id,
-        servings: 2,
+        mainRecipeId: recipe.id,
+        mainServings: 2,
+        sides: [],
       );
 
       final entries = await mealPlanRepository.getMealPlanForWeek(monday);
@@ -53,12 +54,13 @@ void main() {
 
     test('updateServings updates the serving count', () async {
       final recipe = await recipeRepository.createRecipe('Pasta');
-      await mealPlanRepository.addRecipeToMeal(
+      await mealPlanRepository.addMealWithSides(
         weekStartDate: monday,
         date: monday,
         mealType: 'Dinner',
-        recipeId: recipe.id,
-        servings: 2,
+        mainRecipeId: recipe.id,
+        mainServings: 2,
+        sides: [],
       );
 
       final initialEntries = await mealPlanRepository.getMealPlanForWeek(
@@ -76,12 +78,13 @@ void main() {
 
     test('removeRecipeFromMeal removes the recipe', () async {
       final recipe = await recipeRepository.createRecipe('Pasta');
-      await mealPlanRepository.addRecipeToMeal(
+      await mealPlanRepository.addMealWithSides(
         weekStartDate: monday,
         date: monday,
         mealType: 'Dinner',
-        recipeId: recipe.id,
-        servings: 2,
+        mainRecipeId: recipe.id,
+        mainServings: 2,
+        sides: [],
       );
 
       final initialEntries = await mealPlanRepository.getMealPlanForWeek(
@@ -101,19 +104,21 @@ void main() {
       final main = await recipeRepository.createRecipe('Steak');
       final side = await recipeRepository.createRecipe('Salad');
 
-      await mealPlanRepository.addRecipeToMeal(
+      await mealPlanRepository.addMealWithSides(
         weekStartDate: monday,
         date: monday,
         mealType: 'Dinner',
-        recipeId: main.id,
-        servings: 1,
+        mainRecipeId: main.id,
+        mainServings: 1,
+        sides: [],
       );
-      await mealPlanRepository.addRecipeToMeal(
+      await mealPlanRepository.addMealWithSides(
         weekStartDate: monday,
         date: monday,
         mealType: 'Dinner',
-        recipeId: side.id,
-        servings: 1,
+        mainRecipeId: side.id,
+        mainServings: 1,
+        sides: [],
       );
 
       final entries = await mealPlanRepository.getMealPlanForWeek(monday);

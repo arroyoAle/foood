@@ -1,36 +1,23 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../models/meal_plan.dart';
 import '../providers/providers.dart';
+import '../repositories/meal_plan_repository.dart';
 
 class MealPlanNotifier extends AsyncNotifier<List<MealPlanEntryModel>> {
   @override
-  Future<List<MealPlanEntryModel>> build() async {
-    final selectedWeek = ref.watch(selectedWeekProvider);
-    return ref
-        .read(mealPlanRepositoryProvider)
-        .getMealPlanForWeek(selectedWeek);
-  }
+  Future<List<MealPlanEntryModel>> build() => ref
+      .read(mealPlanRepositoryProvider)
+      .getMealPlanForWeek(ref.watch(selectedWeekProvider));
 
-  Future<void> addRecipeToMeal({
-    required DateTime date,
-    required String mealType,
-    required String recipeId,
-    int servings = 1,
-  }) async {
+  /// Makes a change and loads the selected week again.
+  Future<void> _change(
+    Future<void> Function(MealPlanRepository repository, DateTime week) change,
+  ) async {
     state = await AsyncValue.guard(() async {
-      final weekStartDate = ref.read(selectedWeekProvider);
-      await ref
-          .read(mealPlanRepositoryProvider)
-          .addRecipeToMeal(
-            weekStartDate: weekStartDate,
-            date: date,
-            mealType: mealType,
-            recipeId: recipeId,
-            servings: servings,
-          );
-      return ref
-          .read(mealPlanRepositoryProvider)
-          .getMealPlanForWeek(weekStartDate);
+      final repository = ref.read(mealPlanRepositoryProvider);
+      final week = ref.read(selectedWeekProvider);
+      await change(repository, week);
+      return repository.getMealPlanForWeek(week);
     });
   }
 
@@ -40,46 +27,22 @@ class MealPlanNotifier extends AsyncNotifier<List<MealPlanEntryModel>> {
     required String mainRecipeId,
     required int mainServings,
     required List<({String recipeId, int servings})> sides,
-  }) async {
-    state = await AsyncValue.guard(() async {
-      final weekStartDate = ref.read(selectedWeekProvider);
-      await ref
-          .read(mealPlanRepositoryProvider)
-          .addMealWithSides(
-            weekStartDate: weekStartDate,
-            date: date,
-            mealType: mealType,
-            mainRecipeId: mainRecipeId,
-            mainServings: mainServings,
-            sides: sides,
-          );
-      return ref
-          .read(mealPlanRepositoryProvider)
-          .getMealPlanForWeek(weekStartDate);
-    });
-  }
+  }) => _change(
+    (repository, week) => repository.addMealWithSides(
+      weekStartDate: week,
+      date: date,
+      mealType: mealType,
+      mainRecipeId: mainRecipeId,
+      mainServings: mainServings,
+      sides: sides,
+    ),
+  );
 
-  Future<void> removeRecipeFromMeal(String entryRecipeId) async {
-    state = await AsyncValue.guard(() async {
-      final weekStartDate = ref.read(selectedWeekProvider);
-      await ref
-          .read(mealPlanRepositoryProvider)
-          .removeRecipeFromMeal(entryRecipeId);
-      return ref
-          .read(mealPlanRepositoryProvider)
-          .getMealPlanForWeek(weekStartDate);
-    });
-  }
+  Future<void> removeRecipeFromMeal(String entryRecipeId) => _change(
+    (repository, _) => repository.removeRecipeFromMeal(entryRecipeId),
+  );
 
-  Future<void> updateServings(String entryRecipeId, int servings) async {
-    state = await AsyncValue.guard(() async {
-      final weekStartDate = ref.read(selectedWeekProvider);
-      await ref
-          .read(mealPlanRepositoryProvider)
-          .updateServings(entryRecipeId, servings);
-      return ref
-          .read(mealPlanRepositoryProvider)
-          .getMealPlanForWeek(weekStartDate);
-    });
-  }
+  Future<void> updateServings(String entryRecipeId, int servings) => _change(
+    (repository, _) => repository.updateServings(entryRecipeId, servings),
+  );
 }

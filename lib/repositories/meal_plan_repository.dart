@@ -11,146 +11,103 @@ class MealPlanRepository {
 
   MealPlanRepository(this._db, this._recipeRepository);
 
+  static DateTime _day(DateTime d) => DateTime.utc(d.year, d.month, d.day);
+
+  Future<void> _ensurePlan(DateTime week) async {
+    if (await _db.mealPlanDao.getMealPlanForWeek(week) != null) return;
+    await _db.mealPlans.insertOne(
+      db.MealPlansCompanion.insert(weekStartDate: week),
+      mode: InsertMode.insertOrIgnore,
+    );
+  }
+
   Future<List<MealPlanEntryModel>> getMealPlanForWeek(
     DateTime weekStartDate,
   ) async {
-    final utcWeekStart = DateTime.utc(
-      weekStartDate.year,
-      weekStartDate.month,
-      weekStartDate.day,
-    );
-    // 1. Get or create MealPlan for this week
-    var mealPlan = await _db.mealPlanDao.getMealPlanForWeek(utcWeekStart);
-    if (mealPlan == null) {
-      await _db.mealPlanDao.insertMealPlan(
-        db.MealPlansCompanion.insert(weekStartDate: utcWeekStart),
-      );
-      // Refresh
-      mealPlan = await _db.mealPlanDao.getMealPlanForWeek(utcWeekStart);
-      if (mealPlan == null) return [];
-    }
+    final week = _day(weekStartDate);
+    await _ensurePlan(week);
 
-    final entries = await _db.mealPlanDao.getEntriesForMealPlan(utcWeekStart);
-    final result = <MealPlanEntryModel>[];
+    final entries = await _db.mealPlanDao.getEntriesForMealPlan(week);
+    if (entries.isEmpty) return [];
 
-    for (final entry in entries) {
-      final recipeResults = await _db.mealPlanDao.getRecipesForEntry(entry.id);
-      final allRecipeModels = <MealPlanEntryRecipeModel>[];
+    final rows = await _db.mealPlanDao.getRecipesForWeek(week);
+    final recipes = {
+      for (final recipe in await _recipeRepository.hydrateRecipes(
+        {for (final row in rows) row.readTable(_db.recipes)}.toList(),
+      ))
+        recipe.id: recipe,
+    };
+    final planned = [
+      for (final row in rows) row.readTable(_db.mealPlanEntryRecipes),
+    ];
 
-      for (final res in recipeResults) {
-        final entryRecipe = res.readTable(_db.mealPlanEntryRecipes);
-        final recipeRow = res.readTable(_db.recipes);
-
-        final fullRecipe = await _recipeRepository.hydrateRecipe(recipeRow);
-
-        allRecipeModels.add(
+    /// The dishes of [entryId] below [parentId]: null gives the mains.
+    List<MealPlanEntryRecipeModel> dishes(String entryId, String? parentId) => [
+      for (final dish in planned)
+        if (dish.mealPlanEntryId == entryId && dish.parentId == parentId)
           MealPlanEntryRecipeModel(
-            id: entryRecipe.id,
-            recipe: fullRecipe,
-            servings: entryRecipe.servings,
-            parentId: entryRecipe.parentId,
+            id: dish.id,
+            recipe: recipes[dish.recipeId]!,
+            servings: dish.servings,
+            sides: parentId == null ? dishes(entryId, dish.id) : const [],
           ),
-        );
-      }
+    ];
 
-      // Build hierarchy (1 level: Mains -> Sides)
-      final mains = allRecipeModels.where((r) => r.parentId == null).toList();
-      final hierarchicalModels = mains.map((main) {
-        final sides = allRecipeModels
-            .where((r) => r.parentId == main.id)
-            .toList();
-        return MealPlanEntryRecipeModel(
-          id: main.id,
-          recipe: main.recipe,
-          servings: main.servings,
-          sides: sides,
-        );
-      }).toList();
-
-      result.add(
+    return [
+      for (final entry in entries)
         MealPlanEntryModel(
           id: entry.id,
           date: entry.date,
           mealType: entry.mealType,
-          recipes: hierarchicalModels,
+          recipes: dishes(entry.id, null),
         ),
-      );
-    }
-
-    return result;
+    ];
   }
 
-  Future<void> addRecipeToMeal({
-    required DateTime weekStartDate,
-    required DateTime date,
-    required String mealType,
-    required String recipeId,
-    required int servings,
+  /// The id of the entry for this meal, which is created if necessary.
+  Future<String> _ensureEntry(
+    DateTime weekStartDate,
+    DateTime date,
+    String mealType,
+  ) async {
+    final week = _day(weekStartDate), day = _day(date);
+    await _ensurePlan(week);
+    for (final entry in await _db.mealPlanDao.getEntriesForMealPlan(week)) {
+      if (_day(entry.date) == day && entry.mealType == mealType) {
+        return entry.id;
+      }
+    }
+    final id = _uuid.v4();
+    await _db.mealPlanEntries.insertOne(
+      db.MealPlanEntriesCompanion.insert(
+        id: id,
+        weekStartDate: week,
+        date: day,
+        mealType: mealType,
+      ),
+    );
+    return id;
+  }
+
+  Future<String> _addDish(
+    String entryId,
+    String recipeId,
+    int servings,
+    int ordering, {
     String? parentId,
   }) async {
-    final utcWeekStart = DateTime.utc(
-      weekStartDate.year,
-      weekStartDate.month,
-      weekStartDate.day,
-    );
-    final utcDate = DateTime.utc(date.year, date.month, date.day);
-
-    var mealPlan = await _db.mealPlanDao.getMealPlanForWeek(utcWeekStart);
-    if (mealPlan == null) {
-      await _db
-          .into(_db.mealPlans)
-          .insert(
-            db.MealPlansCompanion.insert(weekStartDate: utcWeekStart),
-            mode: InsertMode.insertOrIgnore,
-          );
-      mealPlan = await _db.mealPlanDao.getMealPlanForWeek(utcWeekStart);
-    }
-
-    if (mealPlan == null) return;
-
-    final entries = await _db.mealPlanDao.getEntriesForMealPlan(utcWeekStart);
-    var entry = entries
-        .where(
-          (e) =>
-              e.date.year == utcDate.year &&
-              e.date.month == utcDate.month &&
-              e.date.day == utcDate.day &&
-              e.mealType == mealType,
-        )
-        .firstOrNull;
-
-    if (entry == null) {
-      final entryId = _uuid.v4();
-      await _db.mealPlanDao.insertMealPlanEntry(
-        db.MealPlanEntriesCompanion.insert(
-          id: entryId,
-          weekStartDate: utcWeekStart,
-          date: utcDate,
-          mealType: mealType,
-        ),
-      );
-      entry = (await _db.mealPlanDao.getEntriesForMealPlan(
-        utcWeekStart,
-      )).firstWhere((e) => e.id == entryId);
-    }
-
-    // Find next ordering
-    final existing = await _db.mealPlanDao.getRecipesForEntry(entry.id);
-    final sameLevelCount = existing.where((r) {
-      final row = r.readTable(_db.mealPlanEntryRecipes);
-      return row.parentId == parentId;
-    }).length;
-
-    await _db.mealPlanDao.insertMealPlanEntryRecipe(
+    final id = _uuid.v4();
+    await _db.mealPlanEntryRecipes.insertOne(
       db.MealPlanEntryRecipesCompanion.insert(
-        id: _uuid.v4(),
-        mealPlanEntryId: entry.id,
+        id: id,
+        mealPlanEntryId: entryId,
         recipeId: recipeId,
         servings: servings,
         parentId: Value(parentId),
-        ordering: Value(sameLevelCount),
+        ordering: Value(ordering),
       ),
     );
+    return id;
   }
 
   Future<void> addMealWithSides({
@@ -160,88 +117,25 @@ class MealPlanRepository {
     required String mainRecipeId,
     required int mainServings,
     required List<({String recipeId, int servings})> sides,
-  }) async {
-    final utcWeekStart = DateTime.utc(
-      weekStartDate.year,
-      weekStartDate.month,
-      weekStartDate.day,
-    );
-    final utcDate = DateTime.utc(date.year, date.month, date.day);
-
-    // 1. Ensure Plan and Entry exist
-    var mealPlan = await _db.mealPlanDao.getMealPlanForWeek(utcWeekStart);
-    if (mealPlan == null) {
-      await _db
-          .into(_db.mealPlans)
-          .insert(
-            db.MealPlansCompanion.insert(weekStartDate: utcWeekStart),
-            mode: InsertMode.insertOrIgnore,
-          );
-      mealPlan = await _db.mealPlanDao.getMealPlanForWeek(utcWeekStart);
-    }
-    if (mealPlan == null) return;
-
-    final entries = await _db.mealPlanDao.getEntriesForMealPlan(utcWeekStart);
-    var entry = entries
-        .where(
-          (e) =>
-              e.date.year == utcDate.year &&
-              e.date.month == utcDate.month &&
-              e.date.day == utcDate.day &&
-              e.mealType == mealType,
-        )
-        .firstOrNull;
-
-    if (entry == null) {
-      final entryId = _uuid.v4();
-      await _db.mealPlanDao.insertMealPlanEntry(
-        db.MealPlanEntriesCompanion.insert(
-          id: entryId,
-          weekStartDate: utcWeekStart,
-          date: utcDate,
-          mealType: mealType,
-        ),
-      );
-      entry = (await _db.mealPlanDao.getEntriesForMealPlan(
-        utcWeekStart,
-      )).firstWhere((e) => e.id == entryId);
-    }
-
-    // 2. Insert Main
-    final mainId = _uuid.v4();
-    await _db.mealPlanDao.insertMealPlanEntryRecipe(
-      db.MealPlanEntryRecipesCompanion.insert(
-        id: mainId,
-        mealPlanEntryId: entry.id,
-        recipeId: mainRecipeId,
-        servings: mainServings,
-        ordering: const Value(0),
-      ),
-    );
-
-    // 3. Insert Sides
-    for (int i = 0; i < sides.length; i++) {
-      await _db.mealPlanDao.insertMealPlanEntryRecipe(
-        db.MealPlanEntryRecipesCompanion.insert(
-          id: _uuid.v4(),
-          mealPlanEntryId: entry.id,
-          recipeId: sides[i].recipeId,
-          servings: sides[i].servings,
-          parentId: Value(mainId),
-          ordering: Value(i + 1),
-        ),
+  }) => _db.transaction(() async {
+    final entryId = await _ensureEntry(weekStartDate, date, mealType);
+    final mainId = await _addDish(entryId, mainRecipeId, mainServings, 0);
+    for (final (i, side) in sides.indexed) {
+      await _addDish(
+        entryId,
+        side.recipeId,
+        side.servings,
+        i + 1,
+        parentId: mainId,
       );
     }
-  }
+  });
 
-  Future<void> removeRecipeFromMeal(String entryRecipeId) async {
-    await _db.mealPlanDao.deleteMealPlanEntryRecipe(entryRecipeId);
-  }
+  Future<void> removeRecipeFromMeal(String entryRecipeId) =>
+      _db.mealPlanDao.deleteMealPlanEntryRecipe(entryRecipeId);
 
-  Future<void> updateServings(String entryRecipeId, int servings) async {
-    await _db.mealPlanDao.updateMealPlanEntryRecipe(
-      id: entryRecipeId,
-      servings: servings,
-    );
-  }
+  Future<void> updateServings(String entryRecipeId, int servings) =>
+      (_db.update(_db.mealPlanEntryRecipes)
+            ..where((t) => t.id.equals(entryRecipeId)))
+          .write(db.MealPlanEntryRecipesCompanion(servings: Value(servings)));
 }
